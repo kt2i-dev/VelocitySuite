@@ -83,3 +83,5 @@ table.dm code{white-space:nowrap}
 .mock-home a{display:inline-flex;align-items:center;gap:8px;padding:8px 16px;border:1px dashed #9aa4b2;border-radius:8px;background:#fffbe8;color:#2b3340;font-size:14px;font-weight:600;text-decoration:none}
 .mock-home a:hover{border-color:#0a5bd3;color:#0a5bd3}
 .dm-wrap{overflow-x:auto}
+.dm-diagram{display:block;width:100%;min-width:760px;height:auto;margin:8px 0 4px}
+.dm-diagram a:hover rect{stroke:#0a3f8f;stroke-width:2}

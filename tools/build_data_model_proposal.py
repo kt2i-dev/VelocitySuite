@@ -306,10 +306,6 @@ Details: Text""",
     ]),
 ]
 
-SUMMARY_FLOW = [("QualityEvent", "AffectedItem, Action, files, comments"),
-                ("NCR", "MRBReview → MRBDisposition, SCAR → SCAR8DResponse, Action"),
-                ("CAPA", "RootCause → RootCauseAnalysis, Action, EffectivenessCheck")]
-
 PRINCIPLES = [
     "<strong>One parent.</strong> Each record has one required link to the record it came from: NCR → Quality Event, MRB review → NCR, SCAR → NCR, disposition → review. No shortcut links to a grandparent.",
     "<strong>Record facts once.</strong> Traceability (lot, part, supplier, PO…) lives on <code>AffectedItem</code>, under the Quality Event. Problem text and impact live on the Quality Event. Records further down read them, so they can't drift apart.",
@@ -395,10 +391,109 @@ def counts():
     return (len(cur), links(cur, cur_names, set()), len(new), links(new, new_names, set()))
 
 
+# ---- Diagram -------------------------------------------------------------------------------
+BW, BH = 150, 40
+# name: (center x, center y, style)   style: spine | new | work
+BOXES = {
+    "QualityEvent": (620, 50, "spine"),
+    "AffectedItem": (270, 160, "new"), "NCR": (620, 160, "spine"), "CAPA": (1040, 160, "spine"),
+    "QualityHold": (270, 280, "work"), "MRBReview": (450, 280, "spine"), "SCAR": (620, 280, "spine"),
+    "Action": (790, 280, "work"), "RootCause": (960, 280, "work"), "EffectivenessCheck": (1120, 280, "work"),
+    "MRBDisposition": (450, 400, "work"), "SCAR8DResponse": (620, 400, "work"), "RootCauseAnalysis": (960, 400, "work"),
+}
+STYLE = {"spine": ("#e3edfb", "#9dbbe6", "#0a3f8f"), "new": ("#e8f5ec", "#8cc7a0", "#1d6b35"),
+         "work": ("#ffffff", "#c9d1dc", "#1c2431"), "master": ("#f4f6f9", "#c9d1dc", "#1c2431")}
+LINE = "#5b6575"
+
+
+def _box(name, x, y, style, w=BW, h=BH, sub=None):
+    fill, stroke, text = STYLE[style]
+    out = (f'<a href="#{anchor(name)}"><rect x="{x - w / 2}" y="{y - h / 2}" width="{w}" height="{h}" rx="8" '
+           f'fill="{fill}" stroke="{stroke}"/>'
+           f'<text x="{x}" y="{y + 4.5}" text-anchor="middle" font-size="13" font-weight="600" fill="{text}">{name}</text></a>')
+    return out
+
+
+def _path(points, dashed=False, label=None, lx=None, ly=None):
+    d = "M" + " L".join(f"{x},{y}" for x, y in points)
+    dash = ' stroke-dasharray="5 4"' if dashed else ""
+    out = f'<path d="{d}" fill="none" stroke="{LINE}" stroke-width="1.4"{dash} marker-end="url(#dm-arrow)"/>'
+    if label:
+        out += (f'<text x="{lx}" y="{ly}" font-size="11" fill="{LINE}" text-anchor="middle" '
+                f'stroke="#fff" stroke-width="4" paint-order="stroke">{label}</text>')
+    return out
+
+
+def _up(child, parent, mid, dashed=False, cx=None, px=None, label=None):
+    """Elbow from the child's top edge up to the parent's bottom edge."""
+    c, p_ = BOXES[child], BOXES[parent]
+    cx = c[0] if cx is None else cx
+    px = p_[0] if px is None else px
+    pts = [(cx, c[1] - BH / 2), (cx, mid), (px, mid), (px, p_[1] + BH / 2 + 1)]
+    if cx == px:
+        pts = [pts[0], pts[3]]
+    return _path(pts, dashed, label, (cx + px) / 2 if label else None, mid - 5)
+
+
+def diagram():
+    edges = [
+        _up("AffectedItem", "QualityEvent", 105, px=600),
+        _up("NCR", "QualityEvent", 105),
+        _up("CAPA", "QualityEvent", 105, dashed=True, px=640),
+        _up("QualityHold", "AffectedItem", 220),
+        _up("MRBReview", "NCR", 220, px=600),
+        _up("SCAR", "NCR", 220),
+        _up("MRBDisposition", "MRBReview", 340),
+        _up("SCAR8DResponse", "SCAR", 340),
+        _up("RootCause", "CAPA", 220, px=1025),
+        _up("EffectivenessCheck", "CAPA", 220, px=1055),
+        _up("RootCauseAnalysis", "RootCause", 340),
+        # Action: exactly one of three parents
+        _up("Action", "QualityEvent", 122, dashed=True, px=660),
+        _path([(760, 260), (760, 232), (660, 232), (660, 181)], True),
+        _path([(820, 260), (820, 232), (1000, 232), (1000, 181)], True),
+        '<text x="790" y="226" font-size="11" fill="#5b6575" text-anchor="middle" stroke="#fff" stroke-width="4" paint-order="stroke">one of three</text>',
+        # NCR -> CAPA
+        _path([(695, 160), (964, 160)], True, "CAPAId", 830, 154),
+        # MRBDisposition -> AffectedItem (optional)
+        _path([(375, 400), (360, 400), (360, 170), (346, 170)], True),
+        # AffectedItem -> master data
+        _path([(195, 160), (171, 160)]),
+    ]
+    master_items = ["Product", "Material", "Lot", "SerialNumber", "Supplier", "PurchaseOrder",
+                    "Receipt", "WorkOrder", "ProductionOperation", "InventoryLocation"]
+    fill, stroke, text = STYLE["master"]
+    master = (f'<rect x="20" y="100" width="150" height="240" rx="8" fill="{fill}" stroke="{stroke}"/>'
+              f'<text x="95" y="122" text-anchor="middle" font-size="12" font-weight="600" fill="{text}">Master data</text>'
+              + "".join(f'<text x="95" y="{146 + i * 19}" text-anchor="middle" font-size="12" fill="#5b6575">{m}</text>'
+                        for i, m in enumerate(master_items)))
+    cross_names = ["File", "Approval", "Comment", "AuditLog"]
+    cross = ('<rect x="20" y="470" width="1175" height="96" rx="10" fill="#f4f6f9" stroke="#c9d1dc" stroke-dasharray="5 4"/>'
+             '<text x="40" y="494" font-size="12" font-weight="600" fill="#1c2431">Attached to any record</text>'
+             '<text x="40" y="512" font-size="12" fill="#5b6575">RecordTypeId + RecordId point at the record they belong to.</text>'
+             '<text x="40" y="528" font-size="12" fill="#5b6575">No record points back at them.</text>'
+             + "".join(_box(n, 560 + i * 170, 518, "work") for i, n in enumerate(cross_names)))
+    legend = ('<g font-size="12" fill="#5b6575">'
+              f'<path d="M30,600 L80,600" stroke="{LINE}" stroke-width="1.4" marker-end="url(#dm-arrow)"/><text x="90" y="604">Required link to its one parent</text>'
+              f'<path d="M300,600 L350,600" stroke="{LINE}" stroke-width="1.4" stroke-dasharray="5 4" marker-end="url(#dm-arrow)"/><text x="360" y="604">Optional link</text>'
+              f'<rect x="490" y="590" width="28" height="20" rx="5" fill="#e3edfb" stroke="#9dbbe6"/><text x="526" y="604">Main record</text>'
+              f'<rect x="640" y="590" width="28" height="20" rx="5" fill="#e8f5ec" stroke="#8cc7a0"/><text x="676" y="604">New entity</text>'
+              f'<rect x="785" y="590" width="28" height="20" rx="5" fill="#fff" stroke="#c9d1dc"/><text x="821" y="604">Child record</text>'
+              '<text x="940" y="604">Arrows point at the parent</text></g>')
+    boxes = "".join(_box(n, x, y, st) for n, (x, y, st) in BOXES.items())
+    return ('<div class="dm-wrap"><svg class="dm-diagram" viewBox="0 0 1215 625" role="img" '
+            'aria-labelledby="dm-diagram-title" font-family="Inter, system-ui, sans-serif">'
+            '<title id="dm-diagram-title">Proposed entities: Quality Event at the top, then AffectedItem, NCR and CAPA; '
+            'MRB review, SCAR, actions, root causes and effectiveness checks below them; files, approvals, comments and the '
+            'audit log attach to any record.</title>'
+            f'<defs><marker id="dm-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">'
+            f'<path d="M0,0 L10,5 L0,10 z" fill="{LINE}"/></marker></defs>'
+            + "".join(edges) + master + boxes + cross + legend + "</svg></div>")
+
+
 def build():
     home = '<nav class="mock-home" aria-label="Mockup navigation"><a href="../../index.html"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/></svg>Mockups home</a></nav>'
     ce, cl, ne, nl = counts()
-    tree = "".join(f'<div class="flow"><b>{escape(p)}</b><i>→</i>{escape(c)}</div>' for p, c in SUMMARY_FLOW)
     out = [
         '<!doctype html>\n<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">',
         "<title>Data Model Proposal</title>",
@@ -409,7 +504,7 @@ def build():
         '<p>A simpler version of the <a class="inl" href="data-model.html">current data model</a> in <code>VS_MFG_QualityAssurance</code>. '
         "Nothing here is built yet. The record types and screens stay the same: the change is how the entities link to each other and where each fact is kept. "
         "Generated by <code>tools/build_data_model_proposal.py</code>.</p>",
-        '<div class="toc"><a href="#why">Why</a><a href="#principles">Principles</a>'
+        '<div class="toc"><a href="#why">Why</a><a href="#principles">Principles</a><a href="#diagram">Diagram</a>'
         + "".join(f'<a href="#{gid}">{escape(g)}</a>' for g, gid, _, _ in PROPOSAL)
         + '<a href="#questions">Open questions</a><a href="#steps">How to get there</a></div>',
         '<h2 id="why">Why</h2><div class="card">'
@@ -422,7 +517,8 @@ def build():
         f"<p><strong>Links between records: {cl} today, {nl} in this proposal.</strong> Entities (not counting lookups): {ce} today, {ne} in this proposal. "
         "User links and lookups aren't counted.</p></div>",
         '<h2 id="principles">Principles</h2><div class="card"><ul>' + "".join(f"<li>{p}</li>" for p in PRINCIPLES) + "</ul>"
-        "<p>The tree that results:</p>" + tree + "</div>",
+        "</div>",
+        '<h2 id="diagram">Diagram</h2><div class="card"><p>Each record points at the one record it came from. Select an entity to see its attributes.</p>' + diagram() + "</div>",
     ]
     for group, gid, intro, ents in PROPOSAL:
         out.append(f'<h2 id="{gid}">{escape(group)}</h2><p class="muted">{escape(intro)}</p>')
