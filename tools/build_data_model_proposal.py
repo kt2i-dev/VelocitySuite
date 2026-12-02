@@ -21,7 +21,7 @@ PROPOSAL = [
 # Identity and detection
 ~ ProblemTitle: Text* | Now the only title (EventTitle merged in)
 ProblemDescription: Text
-EventType: Text
+EventType: Text*
 EventSourceId: EventSource*
 DateTimeDetected: DateTime*
 DetectedById: User*
@@ -69,8 +69,8 @@ QuantitySuspect: Decimal
 Probability: Integer
 Detectability: Integer
 RiskScore: Integer | Calculated on save from severity, probability and detectability
-~ CustomerImpacted: Boolean | One flag plus notes (was CustomerImpact and CustomerImpactKnown here, CustomerImpact on NCR)
-+ CustomerImpactNotes: Text
++ CustomerImpacted: Boolean | Replaces CustomerImpactKnown here and CustomerImpact on the NCR
+~ CustomerImpactNotes: Text | Renamed from CustomerImpact
 SafetyImpacted: Boolean
 ~ SafetyImpactNotes: Text | Renamed from SafetyImpact
 ~ RegulatoryImpacted: Boolean | Moved from NCR
@@ -254,6 +254,7 @@ ImplementationNotes: Text
 ~ QuantityAccepted: Decimal
 ~ QuantityRejected: Decimal""",
          ["QualityEventId, CAPAId, SourceEntityType: RecordType and RecordId instead, so an action can belong to any record",
+          "ActionType (Text): ActionTypeId instead",
           "EvidenceId: files point at the action instead"]),
         ("File", "An attachment on any record.", RECORD_LINK + """
 FileName: Text*
@@ -325,17 +326,189 @@ QUESTIONS = [
     "<strong>Optional tidy-ups to the status names.</strong> CAPA starts at Initiated where everything else starts at Draft. CAPA's Quality Approval and NCR's QA Approval are the same step with two names. ActionStatus has both Draft and Not Started; if nothing separates them, drop Draft.",
 ]
 
-STEPS = [
-    "<strong>Lookups.</strong> Delete the RootCause, CapaActions and Effectiveness records from NCRStatus. Add ActionType, ApprovalStatus, QualityHoldStatus, RecordType and ReviewStatus. Bring MRBStatus to the standard shape, and add MRBDispositionType's values to DispositionType.",
-    "<strong>Quality Event.</strong> Add <code>CAPAId</code>, <code>SupplierLot</code>, <code>InventoryLocationId</code>, <code>CustomerImpactNotes</code> and <code>RegulatoryImpacted</code>. Rename <code>AssignedOwnerId</code> to <code>OwnerId</code> and <code>SafetyImpact</code> to <code>SafetyImpactNotes</code>, and change <code>CustomerImpact</code> to the Boolean <code>CustomerImpacted</code>.",
-    "<strong>NCR, MRB, SCAR.</strong> Add a unique index on <code>NCR.QualityEventId</code> and add <code>NCR.ProposedDispositionId</code>. Point <code>MRBDisposition.DispositionTypeId</code> at DispositionType and add its <code>Quantity</code>. Add <code>SCAR.OwnerId</code>.",
-    "<strong>Action, File, Approval, Comment, AuditLog.</strong> Add <code>RecordTypeId</code> and <code>RecordId</code>. Add <code>ActionTypeId</code> and the three inspection counts to Action, and <code>RequestedDate</code> and <code>ApprovalStatusId</code> to Approval.",
-    "<strong>Child records.</strong> RootCause gets <code>IsConfirmed</code> and its renames; EffectivenessCheck, SCAR8DResponse and QualityHold get their status lookups; SupplierContact gets <code>IsPrimary</code>.",
-    "<strong>Server actions.</strong> Create, update and workflow actions use the new fields. Shared blocks (attachments, comments, activity, approvals, actions) filter on <code>RecordTypeId</code> and <code>RecordId</code>.",
-    "<strong>Screens, one at a time.</strong> The usual change is one extra join: an NCR's lot comes from NCR → Quality Event → Lot instead of <code>NCR.LotId</code>. Publish and test after each.",
-    "<strong>Tighten.</strong> Make the agreed attributes mandatory and set delete rules (Protect on parent links).",
-    "<strong>Remove.</strong> Delete the dropped attributes, ContainmentAction and MRBDispositionType. Service Studio won't publish while anything still uses them.",
-    "<strong>Check.</strong> Run the demo scenario end to end, then update the data model page to match and retire this proposal.",
+def _c(x):
+    return f"<code>{x}</code>"
+
+
+def _ul(*items):
+    return "<ul>" + "".join(f"<li>{i}</li>" for i in items) + "</ul>"
+
+
+def _lookup(name, records):
+    rows = "".join(f"<tr><td><code>{i}</code></td><td>{l}</td></tr>" for i, l in records)
+    return ('<div class="dm-wrap"><table class="dm"><thead><tr><th>Id</th><th>Label</th></tr></thead><tbody>'
+            + rows + "</tbody></table></div>")
+
+
+STD = "the standard shape: " + _c("Id") + " (Text), " + _c("Label") + " (Text, mandatory), " + _c("Order") + " (Integer), " + _c("Is_Active") + " (Boolean), " + _c("Color") + " (Text)"
+PUBLISH = "<strong>Publish.</strong> Check TrueChange shows no errors first."
+FIX = "<strong>Fix the errors.</strong> Open TrueChange (the Errors tab). Each deleted attribute shows every place that still uses it. Fix each one as described below, until there are none."
+
+PLAN_INTRO = (
+    "<p>Work in the Dev environment, in the <code>VS_MFG_QualityAssurance</code> module, one phase at a time. "
+    "There's no data to keep, so attributes can be deleted, renamed and retyped directly; nothing needs copying. "
+    "Each phase ends with a publish, so the app works again before you start the next one.</p>"
+    "<p><strong>The pattern in every phase:</strong> add the new attributes, rename the ones that keep their type, "
+    "delete the old ones, then fix whatever TrueChange flags. Deleting first and letting TrueChange list the breakages "
+    "is faster and safer than hunting for them.</p>"
+    "<p><strong>Terms:</strong> “Add an attribute” means right-click the entity › Add Entity Attribute, then set Name, "
+    "Data Type and Is Mandatory in its properties. “<em>X</em> Identifier” is the Data Type for a link to entity <em>X</em>. "
+    "Delete rules are on the attribute’s properties (Delete Rule: Protect, Delete or Ignore).</p>"
+)
+
+PLAN = [
+    ("Phase 0 · Before you start", [
+        "<strong>Take a restore point.</strong> In LifeTime, tag the current version of the application (or in Service Center, download the module’s <code>.oap</code>). If anything goes wrong you can publish this version again.",
+        "<strong>Pause other work on these entities</strong> until Phase 10 is done, so nobody builds on attributes that are about to go.",
+        "<strong>Decide the two open questions</strong> below (NCR Investigation and the status name tidy-ups). If you take any of them, do it in Phase 1 with the other lookup changes.",
+    ]),
+    ("Phase 1 · Lookups", [
+        "<strong>Create the static entity <code>ActionType</code></strong> with " + STD + ", and these records:"
+        + _lookup("ActionType", [("Containment", "Containment"), ("Corrective", "Corrective"), ("Preventive", "Preventive"),
+                                 ("Verification", "Verification"), ("FollowUp", "Follow-up")]),
+        "<strong>Create <code>ApprovalStatus</code></strong> (standard shape):"
+        + _lookup("ApprovalStatus", [("Pending", "Pending"), ("Approved", "Approved"), ("Rejected", "Rejected"),
+                                     ("InformationRequested", "Information Requested")]),
+        "<strong>Create <code>QualityHoldStatus</code></strong> (standard shape), from the spec’s hold lifecycle:"
+        + _lookup("QualityHoldStatus", [("Pending", "Pending"), ("Active", "Active"), ("PartiallyReleased", "Partially Released"),
+                                        ("Released", "Released")]),
+        "<strong>Create <code>ReviewStatus</code></strong> (standard shape), for the manufacturer’s review of each 8D section:"
+        + _lookup("ReviewStatus", [("Pending", "Pending"), ("Accepted", "Accepted"), ("Rejected", "Rejected"),
+                                   ("ClarificationRequested", "Clarification Requested")]),
+        "<strong>Create <code>RecordType</code></strong> (standard shape). These are the records that actions, files, approvals, comments and the audit log can belong to:"
+        + _lookup("RecordType", [("QualityEvent", "Quality Event"), ("NCR", "NCR"), ("MRBReview", "MRB Review"), ("SCAR", "SCAR"),
+                                 ("SCAR8DResponse", "SCAR 8D Response"), ("CAPA", "CAPA"), ("RootCause", "Root Cause"),
+                                 ("EffectivenessCheck", "Effectiveness Check"), ("QualityHold", "Quality Hold"), ("Action", "Action")]),
+        "<strong>Bring <code>DispositionType</code> up to the spec’s eight dispositions:</strong> Use As Is, Rework, Repair, Sort / 100% Inspect, Scrap, Return to Vendor, Deviation / Concession, Reclassify. "
+        "Open <code>MRBDispositionType</code> and add any of its records that <code>DispositionType</code> doesn’t have. Keep the existing Ids. "
+        "<em>Check:</em> I can’t see these two entities’ records, so compare them yourself.",
+        "<strong>Bring <code>MRBStatus</code> to the standard shape:</strong> add <code>Order</code> (Integer), <code>Is_Active</code> (Boolean) and <code>Color</code> (Text). "
+        "Set Order 1–4 and Is_Active = True on Draft, UnderReview, DispositionApproved, Completed. Leave its Id as it is (Integer).",
+        "<strong>In <code>NCRStatus</code>, delete the records <code>RootCause</code>, <code>CapaActions</code> and <code>Effectiveness</code>.</strong>",
+        FIX + _ul("Workflow actions that move an NCR to Root Cause, CAPA Actions or Effectiveness: move it from Disposition to QA Approval, then Closed, instead. The CAPA carries on by itself.",
+                  "Screens or filters that list those statuses: remove them."),
+        PUBLISH,
+    ]),
+    ("Phase 2 · Files, approvals, comments, audit log and actions", [
+        "<strong>Why first:</strong> later phases delete evidence links (<code>EvidenceId</code>) and need files to point at their record already.",
+        "<strong>File:</strong> add <code>RecordTypeId</code> (RecordType Identifier, mandatory) and <code>RecordId</code> (Long Integer, mandatory). "
+        "Add an index on <code>RecordTypeId</code> + <code>RecordId</code> (entity › Indexes › New Index). "
+        "Delete <code>RelatedEntityType</code>, <code>QualityEventId</code>, <code>CAPAId</code>, <code>NCRId</code> and <code>EffectivenessCheckId</code>.",
+        "<strong>Comment:</strong> add <code>RecordTypeId</code> and <code>RecordId</code> the same way, with the same index. Delete <code>EntityType</code>.",
+        "<strong>AuditLog:</strong> add <code>RecordTypeId</code> and <code>RecordId</code>, with the index. Delete <code>EntityType</code> and <code>QualityEventId</code>.",
+        "<strong>Approval:</strong> add <code>RecordTypeId</code> and <code>RecordId</code> with the index, <code>RequestedDate</code> (Date Time, mandatory) and <code>ApprovalStatusId</code> (ApprovalStatus Identifier, mandatory). "
+        "Set <code>ApprovalDate</code> to Is Mandatory = No (it stays empty until the approver decides). Delete <code>EntityType</code> and the Text <code>ApprovalStatus</code>. "
+        "Add a unique index on <code>RecordTypeId</code> + <code>RecordId</code> + <code>ApproverId</code>: that enforces the spec’s “no one can approve twice”.",
+        "<strong>Action:</strong> add <code>RecordTypeId</code> and <code>RecordId</code> with the index, <code>ActionTypeId</code> (ActionType Identifier, mandatory), "
+        "and <code>QuantityInspected</code>, <code>QuantityAccepted</code>, <code>QuantityRejected</code> (Decimal). "
+        "Delete <code>ActionType</code> (Text), <code>SourceEntityType</code>, <code>CAPAId</code>, <code>QualityEventId</code> and <code>EvidenceId</code>.",
+        "<strong>Delete the entity <code>ContainmentAction</code>.</strong> A containment step is now an Action with ActionType Containment on the NCR.",
+        FIX + _ul(
+            "<strong>Shared blocks</strong> (Attachments, Comments, Activity, Approvals, Actions): replace their record inputs with two, <code>RecordTypeId</code> and <code>RecordId</code>. Filter on both, and set both when creating a row. Each screen passes its own, e.g. <code>Entities.RecordType.NCR</code> and the NCR’s Id.",
+            "<strong>Lists of a record’s actions</strong> (a CAPA’s actions, an NCR’s containment): filter Action on RecordTypeId and RecordId. For containment, also <code>ActionTypeId = Entities.ActionType.Containment</code>.",
+            "<strong>My Actions:</strong> one aggregate on Action filtered by <code>OwnerId</code>. To show each action’s record number, add With-or-Without joins to QualityEvent, NCR, MRBReview, CAPA and SCAR, each with the condition <code>Action.RecordTypeId = Entities.RecordType.X and Action.RecordId = X.Id</code>.",
+            "<strong>Evidence on an action:</strong> upload it as a File with RecordType Action and the action’s Id.",
+            "<strong>Writing the audit log:</strong> every place that creates an AuditLog row sets RecordTypeId and RecordId instead of the old fields.",
+            "<strong>Approvals:</strong> requesting one creates a row with ApprovalStatus Pending and RequestedDate = now; deciding sets the status, ApprovalDate and comments.",
+            "<strong>CreateAction</strong> (or wherever actions are created) requires RecordTypeId, RecordId and ActionTypeId.",
+        ),
+        PUBLISH,
+    ]),
+    ("Phase 3 · Quality Event", [
+        "<strong>Add</strong> <code>CAPAId</code> (CAPA Identifier, optional, Delete Rule Protect), <code>SupplierLot</code> (Text, length 50), "
+        "<code>InventoryLocationId</code> (InventoryLocation Identifier), <code>CustomerImpacted</code> (Boolean) and <code>RegulatoryImpacted</code> (Boolean).",
+        "<strong>Rename</strong> <code>AssignedOwnerId</code> → <code>OwnerId</code>, <code>CustomerImpact</code> → <code>CustomerImpactNotes</code>, <code>SafetyImpact</code> → <code>SafetyImpactNotes</code>.",
+        "<strong>Delete</strong> <code>EventTitle</code>, <code>ProductionStopRequired</code> and <code>CustomerImpactKnown</code>.",
+        FIX + _ul("<code>EventTitle</code> → use <code>ProblemTitle</code>.",
+                  "<code>ProductionStopRequired</code> → use <code>StopProduction</code>.",
+                  "<code>CustomerImpactKnown</code> → use the new <code>CustomerImpacted</code> flag."),
+        "<strong>Traceability now lives here only.</strong> The Quality Event’s create and edit screens are where lot, product, material, supplier, PO, receipt, work order, location and quantities are entered.",
+        PUBLISH,
+    ]),
+    ("Phase 4 · NCR", [
+        "<strong>Add a unique index on <code>QualityEventId</code></strong> (Indexes › New Index › add QualityEventId › Is Unique = Yes). This is the one-NCR-per-event rule. Set the attribute’s Delete Rule to Protect.",
+        "<strong>Add</strong> <code>ProposedDispositionId</code> (DispositionType Identifier).",
+        "<strong>Delete these 21 attributes:</strong> <code>ProductId</code>, <code>MaterialId</code>, <code>LotId</code>, <code>SerialNumberId</code>, <code>WorkOrderId</code>, <code>SupplierId</code>, "
+        "<code>PurchaseOrderId</code>, <code>ReceiptId</code>, <code>InventoryLocationId</code>, <code>DefectCodeId</code>, <code>SupplierLot</code>, <code>ProblemTitle</code>, <code>ProblemDescription</code>, "
+        "<code>ActualCondition</code>, <code>QuantityAffected</code>, <code>QuantitySuspect</code>, <code>ImmediateAction</code>, <code>ContainmentStatus</code>, <code>ProposedDisposition</code> (Text), "
+        "<code>CustomerImpact</code> and <code>RegulatoryImpact</code>.",
+        FIX + _ul(
+            "<strong>Aggregates that showed NCR traceability or problem text:</strong> add the QualityEvent entity as a source, joined on <code>NCR.QualityEventId = QualityEvent.Id</code> (Only With), and take the field from QualityEvent. For example, the NCR list’s Lot column becomes <code>QualityEvent.LotId</code> → Lot.",
+            "<strong>NCR edit screen:</strong> show the traceability and problem fields from the Quality Event, read-only, with a link to it. Edits to them happen on the Quality Event.",
+            "<code>ActualCondition</code> → <code>ObservedCondition</code>. <code>ImmediateAction</code> → <code>QualityEvent.ImmediateActionNotes</code>. <code>CustomerImpact</code> / <code>RegulatoryImpact</code> → the Quality Event’s <code>CustomerImpacted</code> / <code>RegulatoryImpacted</code>. <code>ProposedDisposition</code> → <code>ProposedDispositionId</code>.",
+            "<code>ContainmentStatus</code> → work it out from the NCR’s containment actions: “Complete” when every one is Completed or Verified, otherwise “In progress”.",
+            "<strong>Creating an NCR directly</strong> (not from a Quality Event): the create action first creates a Quality Event with the problem and traceability fields, then the NCR with that event’s Id.",
+            "<strong>Creating a second NCR for an event</strong> now fails on the unique index. Hide or disable “Create NCR” on a Quality Event that already has one.",
+        ),
+        PUBLISH,
+    ]),
+    ("Phase 5 · MRB", [
+        "<strong>MRBReview:</strong> set <code>MRBStatusId</code> to Is Mandatory = Yes and <code>NCRId</code>’s Delete Rule to Protect. "
+        "Delete <code>QualityEventId</code>, <code>LotId</code>, <code>InventoryLocationId</code>, <code>QuantityAffected</code>, <code>DefectDescription</code>, <code>Specification</code> and <code>ApprovalHistoryId</code>.",
+        "<strong>MRBDisposition:</strong> change <code>DispositionTypeId</code>’s Data Type from MRBDispositionType Identifier to DispositionType Identifier. Add <code>Quantity</code> (Decimal). Set <code>MRBReviewId</code>’s Delete Rule to Delete.",
+        "<strong>Delete the static entity <code>MRBDispositionType</code>.</strong>",
+        FIX + _ul(
+            "<strong>MRB screens:</strong> the lot, location, quantity, defect and specification come from MRBReview → NCR → QualityEvent (two Only With joins).",
+            "<strong>Approval panel:</strong> list Approval rows with RecordType MRBReview and the review’s Id, instead of <code>ApprovalHistoryId</code>. “Complete MRB” checks that every required approver’s row is Approved.",
+            "<strong>Disposition pickers</strong> use DispositionType.",
+        ),
+        PUBLISH,
+    ]),
+    ("Phase 6 · SCAR", [
+        "<strong>SCAR:</strong> add <code>OwnerId</code> (User Identifier). Keep <code>QualityEventId</code> optional, with Delete Rule Protect. "
+        "Delete <code>NCRId</code>, <code>SupplierSite</code>, <code>ProductId</code>, <code>MaterialId</code>, <code>PurchaseOrderId</code>, <code>ReceiptId</code>, "
+        "<code>InternalPartNumber</code>, <code>SupplierLot</code>, <code>QuantityAffected</code> and <code>EvidenceId</code>.",
+        "<strong>SCAR8DResponse:</strong> add <code>ReviewStatusId</code> (ReviewStatus Identifier). Delete the Text <code>ReviewStatus</code> and <code>AttachmentFileId</code>. Set <code>SCARId</code>’s Delete Rule to Delete.",
+        FIX + _ul(
+            "<strong>The SCAR’s NCR:</strong> the NCR whose <code>QualityEventId</code> equals the SCAR’s. Product, material, PO, receipt, supplier lot and quantity come from the Quality Event. Supplier site comes from Supplier.",
+            "<strong>A SCAR with no Quality Event</strong> (from a supplier audit or repeat poor performance) shows those fields empty. Allow that on the screen.",
+            "<strong>Evidence and 8D attachments:</strong> Files with RecordType SCAR or SCAR8DResponse.",
+            "<strong>Accept / Reject / Request Clarification</strong> on an 8D section set <code>ReviewStatusId</code>.",
+        ),
+        PUBLISH,
+    ]),
+    ("Phase 7 · CAPA, root cause and effectiveness", [
+        "<strong>CAPA:</strong> set <code>CAPANumber</code> and <code>Title</code> to Is Mandatory = Yes. "
+        "Delete <code>QualityEventId</code>, <code>NCRId</code>, <code>SCARId</code>, <code>InvestigationSummary</code>, <code>ConfirmedRootCause</code>, <code>EscapePoint</code>, "
+        "<code>EffectivenessResult</code>, <code>VerifiedById</code>, <code>VerificationDate</code>, <code>ReopenReason</code> and <code>ReopenedById</code>.",
+        "<strong>RootCause:</strong> set <code>CAPAId</code> to Is Mandatory = Yes, Delete Rule Delete. Rename <code>RootCause</code> → <code>Statement</code> (and make it mandatory), "
+        "<code>InvestigativeSummary</code> → <code>InvestigationSummary</code>, <code>EscapePointText</code> → <code>EscapePoint</code>. "
+        "Add <code>IsConfirmed</code> (Boolean, mandatory, default False). Delete <code>QualityEventId</code>, <code>NCRId</code>, <code>SCARId</code>, <code>EvidenceId</code> and <code>ConfirmedRootCause</code>.",
+        "<strong>RootCauseAnalysis:</strong> set <code>RootCauseId</code> (Delete Rule Delete) and <code>Order</code> to Is Mandatory = Yes.",
+        "<strong>EffectivenessCheck:</strong> add <code>StatusId</code> (EffectivenessStatus Identifier). Delete <code>Result</code> and <code>ActionId</code>. Set <code>CAPAId</code>’s Delete Rule to Delete.",
+        FIX + _ul(
+            "<strong>A CAPA’s events:</strong> QualityEvent where <code>CAPAId</code> = the CAPA. Its NCRs and SCARs come through those events.",
+            "<strong>Starting a CAPA</strong> from a Quality Event, NCR or SCAR: create the CAPA with <code>SourceId</code> set, then set the Quality Event’s <code>CAPAId</code>. To add another event to an existing CAPA, set that event’s <code>CAPAId</code>.",
+            "<strong>Root cause tab:</strong> investigation summary, confirmed root cause and escape point are the RootCause row with <code>IsConfirmed</code> = True. The “before Action Plan” rule checks that one exists.",
+            "<strong>Effectiveness tab and closing:</strong> use the EffectivenessCheck row. Closing requires its <code>StatusId</code> = Met (or a documented manager exception). Verified by and date are <code>CheckedById</code> and <code>CheckDate</code>.",
+            "<strong>Reopening:</strong> write an AuditLog row (RecordType CAPA, ActionType “Reopened”, Details = the reason) and move the CAPA back to Investigation.",
+            "<strong>Root cause evidence:</strong> Files with RecordType RootCause.",
+        ),
+        PUBLISH,
+    ]),
+    ("Phase 8 · Quality holds", [
+        "<strong>QualityHold:</strong> set <code>QualityEventId</code> to Is Mandatory = Yes, Delete Rule Protect. Rename <code>ReleaseAuthorizationId</code> → <code>ReleasedById</code>. "
+        "Add <code>QualityHoldStatusId</code> (QualityHoldStatus Identifier, mandatory). Delete the Text <code>QualityHoldStatus</code>, <code>NCRId</code> and <code>MaterialId</code>.",
+        FIX + _ul("A hold’s NCR comes through its Quality Event; its material through <code>Lot.MaterialId</code>.",
+                  "Placing a hold sets QualityHoldStatus Active; releasing sets Released, ReleasedById and ReleaseDate.",
+                  "The HOLD marker shows for lots with a hold in Active or Partially Released."),
+        PUBLISH,
+    ]),
+    ("Phase 9 · Master data", [
+        "<strong>Supplier:</strong> delete <code>ContactId</code>. <strong>SupplierContact:</strong> add <code>IsPrimary</code> (Boolean).",
+        "<strong>Receipt:</strong> delete <code>SupplierId</code>; the supplier comes from the purchase order.",
+        "<strong>SerialNumber:</strong> set <code>LotId</code> to Is Mandatory = Yes; delete <code>ProductId</code>; the product comes from the lot.",
+        "<strong>Mock data:</strong> mark one contact per supplier as primary, and give every serial number a lot.",
+        FIX + _ul("A supplier’s main contact: SupplierContact where IsPrimary = True.",
+                  "A receipt’s supplier: Receipt → PurchaseOrder → Supplier."),
+        PUBLISH,
+    ]),
+    ("Phase 10 · Check", [
+        "<strong>Deleting a Draft Quality Event</strong> (the only delete the rules allow): its actions, files, comments, approvals and audit rows have no foreign key, so the delete action removes them first (by RecordType QualityEvent and its Id), then the event. Holds and the NCR are protected, so delete those first if a draft has any.",
+        "<strong>Run the demo scenario end to end</strong> in Dev: create QE-2026-00187 with lot RM48-9817; its NCR; a hold on RM48-9817 and one on FG-50022; the MRB with four approvers and a Sort / 100% Inspect disposition; the SCAR to ABC Precision Components with its 8D sections; the CAPA linked from the event, with its root cause, actions and effectiveness check through to Closed.",
+        "<strong>Check every list and dashboard</strong> loads, and My Actions shows actions from every kind of record.",
+        "<strong>Tell me when it’s done,</strong> and I’ll update the data model page to match and retire this proposal.",
+    ]),
 ]
 
 
@@ -506,7 +679,7 @@ def build():
         "Generated by <code>tools/build_data_model_proposal.py</code>.</p>",
         '<div class="toc"><a href="#why">Why</a><a href="#principles">Principles</a><a href="#diagram">Diagram</a>'
         + "".join(f'<a href="#{gid}">{escape(g)}</a>' for g, gid, _, _ in PROPOSAL)
-        + '<a href="#status-values">Status values</a><a href="#decided">Decided</a><a href="#questions">Open questions</a><a href="#steps">How to get there</a></div>',
+        + '<a href="#status-values">Status values</a><a href="#decided">Decided</a><a href="#questions">Open questions</a><a href="#steps">Step-by-step plan</a></div>',
         '<h2 id="why">Why</h2><div class="card">'
         "<p>The current model's core shape is right: Quality Event → NCR → MRB, CAPA and SCAR. What makes it hard to work with is on top of that:</p><ul>"
         "<li><strong>Shortcut links.</strong> Records link to their grandparents as well as their parents (an MRB review links to its NCR and to that NCR's Quality Event and lot). The two can disagree.</li>"
@@ -533,8 +706,9 @@ def build():
                + "</div>")
     out.append('<h2 id="decided">Decided</h2><div class="card"><ul>' + "".join(f"<li>{d}</li>" for d in DECIDED) + "</ul></div>")
     out.append('<h2 id="questions">Open questions</h2><div class="card"><ol>' + "".join(f"<li>{q}</li>" for q in QUESTIONS) + "</ol></div>")
-    out.append('<h2 id="steps">How to get there</h2><div class="card"><p>One change at a time, without starting the app over:</p><ol>'
-               + "".join(f"<li>{s}</li>" for s in STEPS) + "</ol></div>")
+    out.append('<h2 id="steps">Step-by-step plan</h2><div class="card">' + PLAN_INTRO + "</div>")
+    for title, steps in PLAN:
+        out.append(f'<div class="card plan-phase"><h3>{title}</h3><ol>' + "".join(f"<li>{s}</li>" for s in steps) + "</ol></div>")
     out.append("</main></body></html>\n")
     path = Path(__file__).resolve().parent.parent / "docs/quality-engineering/quality-event-capa/data-model-proposal.html"
     path.write_text("\n".join(out), encoding="utf-8")

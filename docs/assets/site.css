@@ -85,3 +85,9 @@ table.dm code{white-space:nowrap}
 .dm-wrap{overflow-x:auto}
 .dm-diagram{display:block;width:100%;min-width:760px;height:auto;margin:8px 0 4px}
 .dm-diagram a:hover rect{stroke:#0a3f8f;stroke-width:2}
+.card ol{margin:0 0 10px;padding-left:22px}
+.card ol:last-child{margin-bottom:0}
+.plan-phase li{margin:10px 0}
+.plan-phase li ul{margin:6px 0 0}
+.plan-phase li li{margin:4px 0}
+.plan-phase table.dm{max-width:520px}
