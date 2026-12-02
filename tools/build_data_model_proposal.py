@@ -211,7 +211,7 @@ CheckDate: DateTime
 CheckedById: User*
 ~ StatusId: EffectivenessStatus | Was the free-text Result. Uses the app's EffectivenessStatus: Pending, Monitoring, Met, Not Met
 Comments: Text""",
-         ["ActionId: the check belongs to the CAPA. If it's scheduled as a task, that task is an Action of type Verification"]),
+         ["ActionId: the check belongs to the CAPA. If it's scheduled as a task, that task is an Action of type Validation"]),
         ("SCAR8DResponse", "One step of the supplier's 8D answer to a SCAR.", """
 SCARId: SCAR* | Its one parent
 StepCode: Text*
@@ -237,7 +237,7 @@ ReleaseDate: DateTime""",
     ]),
     ("Attached to any record", "cross", "These point at the record they belong to, with a record type and Id. No record points at them, which removes every loop that ran through File.", [
         ("Action", "Every task, on any record: the spec says one Action type is used everywhere (Quality Event, NCR, MRB, CAPA, SCAR, containment, audit, effectiveness). One table, so My Actions is one query.", RECORD_LINK + """
-+ ActionTypeId: ActionType* | Containment, Corrective, Preventive, Verification, Follow-up
++ ActionTypeId: ActionType* | Already in the app: Containment, Inspection, Supplier, Corrective, Validation, Preventive
 ActionDescription: Text*
 OwnerId: User*
 Department: Text
@@ -296,7 +296,7 @@ Details: Text""",
          ["ProductId: reached through the lot"]),
     ]),
     ("Static entities (lookups)", "static", "Every lookup has the same shape. MRBStatus moves to it; MRBDispositionType merges into DispositionType.", [
-        ("Standard lookups", "AttachmentCategory, CAPACategory, CAPASource, CAPAStatus, DispositionType, EventSource, MRBStatus, NCRStatus, RiskClassification, RootCauseCategory, SCARStatus, Severity, plus new: ActionType, ApprovalStatus, QualityHoldStatus, RecordType, ReviewStatus. The status lookups' values are under Status values.", STANDARD_STATIC, ["MRBDispositionType: merged into DispositionType"]),
+        ("Standard lookups", "AttachmentCategory, CAPACategory, CAPASource, CAPAStatus, DispositionType, EventSource, MRBStatus, NCRStatus, RiskClassification, RootCauseCategory, SCARStatus, Severity, plus ActionType (already in the app) and new: ApprovalStatus, QualityHoldStatus, RecordType, ReviewStatus. The status lookups' values are under Status values.", STANDARD_STATIC, ["MRBDispositionType: merged into DispositionType"]),
         ("ActionStatus, QualityEventStatus", "The standard set plus IsFinal. EffectivenessStatus (Pending, Monitoring, Met, Not Met) is already in the app.", STANDARD_STATIC + "\nIsFinal: Boolean", []),
     ]),
 ]
@@ -363,9 +363,9 @@ PLAN = [
         "<strong>Decide the two open questions</strong> below (NCR Investigation and the status name tidy-ups). If you take any of them, do it in Phase 1 with the other lookup changes.",
     ]),
     ("Phase 1 · Lookups", [
-        "<strong>Create the static entity <code>ActionType</code></strong> with " + STD + ", and these records:"
-        + _lookup("ActionType", [("Containment", "Containment"), ("Corrective", "Corrective"), ("Preventive", "Preventive"),
-                                 ("Verification", "Verification"), ("FollowUp", "Follow-up")]),
+        "<strong><code>ActionType</code> is already in the app; keep its records.</strong> Check it has " + STD + ", and add any of those attributes it’s missing. Its records stay as they are:"
+        + _lookup("ActionType", [("Containment", "Containment"), ("Inspection", "Inspection"), ("Supplier", "Supplier"),
+                                 ("Corrective", "Corrective"), ("Validation", "Validation"), ("Preventive", "Preventive")]),
         "<strong>Create <code>ApprovalStatus</code></strong> (standard shape):"
         + _lookup("ApprovalStatus", [("Pending", "Pending"), ("Approved", "Approved"), ("Rejected", "Rejected"),
                                      ("InformationRequested", "Information Requested")]),

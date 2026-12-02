@@ -336,7 +336,7 @@ CreatedDate: DateTime*"""),
         ("WorkOrder", "", "WorkOrderNumber: Text*\nProductId: Product\nQuantity: Decimal\nStartDate: Date\nEndDate: Date"),
     ]),
     ("Static entities (lookups)", "static", [
-        ("Standard lookups", "AttachmentCategory, CAPACategory, CAPASource, CAPAStatus, DispositionType, EventSource, MRBDispositionType, NCRStatus, RiskClassification, RootCauseCategory, SCARStatus, Severity. The status values are under Status values below.", STANDARD_STATIC),
+        ("Standard lookups", "AttachmentCategory, CAPACategory, CAPASource, CAPAStatus, DispositionType, EventSource, MRBDispositionType, NCRStatus, RiskClassification, RootCauseCategory, SCARStatus, Severity, plus ActionType (Containment, Inspection, Supplier, Corrective, Validation, Preventive). The status values are under Status values below.", STANDARD_STATIC),
         ("ActionStatus, QualityEventStatus", "The standard set plus IsFinal.", STANDARD_STATIC + "\nIsFinal: Boolean"),
         ("MRBStatus", "", "Id: Integer*\nLabel: Text"),
         ("DateRangeOption", "", "Id: Integer*\nIs_Active: Boolean\nOrder: Integer\nLabel: Text*\nDays: Integer*"),
@@ -440,7 +440,7 @@ def build():
             out.append(f'<div class="card" id="{anchor(name)}"><h3>{escape(name)}</h3>{d}{table(spec)}</div>')
     out.append('<h2 id="status-values">Status values</h2><div class="card">'
                + status_table(STATUS_VALUES, note="As they are in the app. Screens show the Label, not the Id. "
-                              "EffectivenessStatus is in the app but not yet linked from an entity on this page. "
+                              "EffectivenessStatus and ActionType are in the app but not yet linked from an entity on this page (Action.ActionType is still Text). "
                               'The <a class="inl" href="data-model-proposal.html#status-values">proposal</a> drops three NCR statuses.')
                + "</div>")
     out.append("</main></body></html>\n")
