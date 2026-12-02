@@ -26,6 +26,7 @@ EventSourceId: EventSource*
 DateTimeDetected: DateTime*
 DetectedById: User*
 ~ OwnerId: User | Renamed from AssignedOwnerId, like every other record
++ CAPAId: CAPA | The CAPA that addresses it, if any. One CAPA can cover several events
 QualityEventStatusId: QualityEventStatus*
 SeverityId: Severity
 DueDate: Date
@@ -37,6 +38,18 @@ Department: Text
 ProductionArea: Text
 WorkCenter: Text
 ProductionLine: Text
+# Traceability (the only place it's recorded: NCRs, MRB reviews and SCARs read it from here)
+ProductId: Product
+MaterialId: Material
+LotId: Lot
+SerialNumberId: SerialNumber
+SupplierId: Supplier
+~ SupplierLot: Text | Moved from NCR and SCAR
+PurchaseOrderId: PurchaseOrder
+ReceiptId: Receipt
+WorkOrderId: WorkOrder
+ProductionOperationId: ProductionOperation
+~ InventoryLocationId: InventoryLocation | Moved from NCR: where the material is now
 # Defect details
 DefectCategory: Text
 DefectCodeId: DefectCode
@@ -50,6 +63,8 @@ DetectionMethod: Text
 QuantityProduced: Decimal
 QuantityInspected: Decimal
 QuantityFailed: Decimal
+QuantityAffected: Decimal
+QuantitySuspect: Decimal
 # Risk and impact
 Probability: Integer
 Detectability: Integer
@@ -69,35 +84,16 @@ NotifyQualityManager: Boolean
 NotifySupplier: Boolean""",
          ["EventTitle (same as ProblemTitle)",
           "ProductionStopRequired (same as StopProduction)",
-          "CustomerImpactKnown (same as CustomerImpacted)",
-          "Product, Material, Lot, SerialNumber, Supplier, PurchaseOrder, Receipt, WorkOrder, ProductionOperation: moved to AffectedItem",
-          "QuantityAffected, QuantitySuspect: moved to AffectedItem, one per lot or part"]),
-        ("AffectedItem", "New. A lot, part, serial or receipt involved in a Quality Event. The only place traceability is recorded: NCRs, MRB reviews, SCARs and holds read it from here.", """
-+ QualityEventId: QualityEvent* | Its one parent
-+ ProductId: Product
-+ MaterialId: Material
-+ LotId: Lot
-+ SerialNumberId: SerialNumber
-+ SupplierId: Supplier
-+ PurchaseOrderId: PurchaseOrder
-+ ReceiptId: Receipt
-+ WorkOrderId: WorkOrder
-+ ProductionOperationId: ProductionOperation
-+ InventoryLocationId: InventoryLocation | Where it is now
-+ SupplierLot: Text
-+ QuantityAffected: Decimal
-+ QuantitySuspect: Decimal""",
-         []),
+          "CustomerImpactKnown (same as CustomerImpacted)"]),
         ("NCR", "Nonconformance Report: the formal record of a Quality Event's nonconforming material.", """
 # Identity
 NCRNumber: Text*
-QualityEventId: QualityEvent* | Its one parent. Problem, defect and items come from here
+QualityEventId: QualityEvent* | Its one parent. Problem, defect, traceability and CAPA come from here
 DateCreated: DateTime*
 CreatedById: User*
 OwnerId: User
 NCRStatusId: NCRStatus*
 ResponsibleDepartment: Text
-+ CAPAId: CAPA | The CAPA that addresses it, if any. One CAPA can address several NCRs
 # Nonconformance
 Requirement: Text
 ~ ObservedCondition: Text | Now the only one (ActualCondition merged in)
@@ -109,13 +105,14 @@ RiskClassificationId: RiskClassification
 MRBRequired: Boolean
 CAPARequired: Boolean
 SCARRequired: Boolean""",
-         ["Product, Material, Lot, SerialNumber, WorkOrder, Supplier, PurchaseOrder, Receipt, InventoryLocation, DefectCode, SupplierLot: read from the event's AffectedItems",
+         ["Product, Material, Lot, SerialNumber, WorkOrder, Supplier, PurchaseOrder, Receipt, InventoryLocation, DefectCode, SupplierLot: read from the Quality Event",
           "ProblemTitle, ProblemDescription: read from the Quality Event",
           "ActualCondition (same as ObservedCondition)",
-          "QuantityAffected, QuantitySuspect: from AffectedItem",
+          "QuantityAffected, QuantitySuspect: read from the Quality Event",
           "ImmediateAction: from the event's ImmediateActionNotes; containment steps are Actions",
           "ContainmentStatus: shown from its containment Actions",
-          "CustomerImpact, RegulatoryImpact: moved to the Quality Event"]),
+          "CustomerImpact, RegulatoryImpact: moved to the Quality Event",
+          "CAPARequired stays; the CAPA itself is linked on the Quality Event"]),
         ("MRBReview", "A Material Review Board review of an NCR's material.", """
 NCRId: NCR* | Its one parent
 ReviewDate: DateTime*
@@ -127,19 +124,18 @@ EngineeringInformation: Text
 ProposedDispositionId: DispositionType
 EstimatedDispositionCost: Currency""",
          ["QualityEventId: reached through the NCR",
-          "LotId, InventoryLocationId, QuantityAffected: from the event's AffectedItems",
+          "LotId, InventoryLocationId, QuantityAffected: read from the Quality Event",
           "DefectDescription, Specification: from the NCR and Quality Event",
           "ApprovalHistoryId: pointed the wrong way (one review, one approval). Approvals now point at the review"]),
         ("MRBDisposition", "The board's decision on a review. Several rows when the material is split (some reworked, some scrapped).", """
 MRBReviewId: MRBReview* | Its one parent
 ~ DispositionTypeId: DispositionType* | One disposition lookup (MRBDispositionType merged in)
-+ AffectedItemId: AffectedItem | Which lot or part, when the review covers more than one
 + Quantity: Decimal | How much gets this disposition
 DispositionDate: DateTime*
 DispositionById: User*
 Comments: Text""",
          []),
-        ("CAPA", "Corrective and Preventive Action. NCRs point at the CAPA that addresses them.", """
+        ("CAPA", "Corrective and Preventive Action. It links to nothing: Quality Events point at the CAPA that addresses them, so one CAPA can cover several events. A CAPA from an audit or trend has no events.", """
 # Identity
 ~ CAPANumber: Text* | Now mandatory, like NCRNumber and SCARNumber
 ~ Title: Text* | Now mandatory
@@ -148,7 +144,6 @@ CategoryId: CAPACategory*
 CAPAStatusId: CAPAStatus*
 SeverityId: Severity
 SourceId: CAPASource | Where it came from: Quality Event, NCR, SCAR, audit, trend…
-QualityEventId: QualityEvent | Set when it comes from an event. Empty for audits and trends
 DateCreated: DateTime*
 CreatedById: User*
 OwnerId: User
@@ -161,8 +156,9 @@ Scope: Text
 ReviewPeriodDays: Integer
 ClosedOn: DateTime
 ClosedById: User""",
-         ["NCRId: NCRs point at their CAPA instead (NCR.CAPAId), so a CAPA can address several",
-          "SCARId: see open question 3",
+         ["QualityEventId: pointed the wrong way, allowing only one event per CAPA. Quality Events point at their CAPA instead (QualityEvent.CAPAId)",
+          "NCRId: reached through the NCR's Quality Event",
+          "SCARId: reached through SCAR → NCR → Quality Event. SourceId records that the CAPA started from a SCAR",
           "InvestigationSummary, ConfirmedRootCause, EscapePoint: kept on RootCause only",
           "EffectivenessResult, VerifiedById, VerificationDate: kept on EffectivenessCheck only",
           "ReopenReason, ReopenedById: a CAPA can be reopened more than once, so each reopen is an AuditLog entry with its reason"]),
@@ -185,7 +181,7 @@ IssueDate: Date
 ResponseDueDate: Date
 SupplierAcknowledgementDate: Date""",
          ["QualityEventId: reached through the NCR",
-          "ProductId, MaterialId, PurchaseOrderId, ReceiptId, InternalPartNumber, SupplierLot, QuantityAffected: from the event's AffectedItems",
+          "ProductId, MaterialId, PurchaseOrderId, ReceiptId, InternalPartNumber, SupplierLot, QuantityAffected: read from the Quality Event",
           "SupplierSite: on Supplier",
           "EvidenceId: files point at the SCAR instead"]),
     ]),
@@ -249,7 +245,8 @@ SubmittedDate: DateTime""",
          ["AttachmentFileId: files point at the response instead"]),
         ("QualityHold", "A hold on material until it's released.", """
 HoldNumber: Text*
-+ AffectedItemId: AffectedItem* | What's held. The event and NCR are reached through it
+~ QualityEventId: QualityEvent* | Its one parent, now mandatory
+LotId: Lot | What's held. Can be a different lot from the event's, such as a finished-goods lot found by Lot Trace
 InventoryLocationId: InventoryLocation | Where it's held
 Quantity: Decimal
 Reason: Text
@@ -258,7 +255,7 @@ PlacedById: User
 ~ QualityHoldStatusId: QualityHoldStatus* | Was free text
 ~ ReleasedById: User | Renamed from ReleaseAuthorizationId
 ReleaseDate: DateTime""",
-         ["QualityEventId, NCRId, LotId, MaterialId: through AffectedItem"]),
+         ["NCRId: reached through the Quality Event", "MaterialId: reached through the lot"]),
     ]),
     ("Attached to any record", "cross", "These point at the record they belong to, with a record type and Id. No record points at them, which removes every loop that ran through File.", [
         ("File", "An attachment on any record.", RECORD_LINK + """
@@ -308,25 +305,23 @@ Details: Text""",
 
 PRINCIPLES = [
     "<strong>One parent.</strong> Each record has one required link to the record it came from: NCR → Quality Event, MRB review → NCR, SCAR → NCR, disposition → review. No shortcut links to a grandparent.",
-    "<strong>Record facts once.</strong> Traceability (lot, part, supplier, PO…) lives on <code>AffectedItem</code>, under the Quality Event. Problem text and impact live on the Quality Event. Records further down read them, so they can't drift apart.",
+    "<strong>Record facts once.</strong> Traceability (lot, part, supplier, PO…), problem text and impact live on the Quality Event. Records further down read them, so they can't drift apart.",
     "<strong>Attachments point at their record.</strong> File, Approval, Comment and AuditLog carry a <code>RecordType</code> and <code>RecordId</code>. No record points at a File, which removes every loop in the model.",
     "<strong>One table per kind of thing.</strong> One Action table for every task, one disposition lookup, one root cause entity.",
     "<strong>Statuses are lookups.</strong> Every status and result is a static entity with the standard shape, never free text.",
 ]
 
 QUESTIONS = [
-    "<strong>Can an NCR cover only some of a Quality Event's items?</strong> The proposal assumes an NCR covers all of them. If not, add an <code>NCRId</code> to <code>AffectedItem</code>.",
     "<strong>Where does root cause work happen?</strong> The NCR statuses include Root Cause, CAPA Actions and Effectiveness. If that work is done in the NCR's CAPA, <code>RootCause</code> belongs to the CAPA alone, as proposed. If an NCR can find a root cause without a CAPA, RootCause gets an NCR parent too, with exactly one of the two set.",
-    "<strong>Does a SCAR ever start an internal CAPA?</strong> The CAPA list mockup shows SCAR as a possible source. If that's real, add <code>SCAR.CAPAId</code>, the same way NCRs point at their CAPA.",
-    "<strong>Is QuantityFailed the same as the items' QuantityAffected?</strong> If so, drop it and total the AffectedItems.",
+    "<strong>Is QuantityFailed the same as QuantityAffected?</strong> If so, drop QuantityFailed.",
     "<strong>Is there real data in these tables?</strong> If there is, the steps below need a migration action for each moved field. If not, the entities can just be changed.",
 ]
 
 STEPS = [
     "Add the new lookups (ActionType, ApprovalStatus, EffectivenessResult, QualityHoldStatus, RecordType, ReviewStatus) and move MRBStatus to the standard shape.",
-    "Add <code>AffectedItem</code>. If there's data, copy each Quality Event's traceability fields into one AffectedItem row.",
+    "Add <code>SupplierLot</code>, <code>InventoryLocationId</code> and <code>CAPAId</code> to the Quality Event. If there's data, copy traceability up from an NCR or SCAR where the event's own fields are empty, and fill <code>CAPAId</code> from <code>CAPA.QualityEventId</code>.",
     "Add <code>RecordTypeId</code> and <code>RecordId</code> to File, Approval, Comment and AuditLog, and fill them from the old links.",
-    "Add <code>NCR.CAPAId</code> and fill it from <code>CAPA.NCRId</code>. Move ContainmentAction's counts onto its Action.",
+    "Move ContainmentAction's counts onto its Action.",
     "Point the screens and server actions at the new fields. The mockups already show the data this way.",
     "Delete the dropped attributes and ContainmentAction last, once nothing references them. Service Studio lists any remaining references.",
 ]
@@ -393,11 +388,11 @@ def counts():
 
 # ---- Diagram -------------------------------------------------------------------------------
 BW, BH = 150, 40
-# name: (center x, center y, style)   style: spine | new | work
+# name: (center x, center y, style)   style: spine | work
 BOXES = {
     "QualityEvent": (620, 50, "spine"),
-    "AffectedItem": (270, 160, "new"), "NCR": (620, 160, "spine"), "CAPA": (1040, 160, "spine"),
-    "QualityHold": (270, 280, "work"), "MRBReview": (450, 280, "spine"), "SCAR": (620, 280, "spine"),
+    "QualityHold": (270, 160, "work"), "NCR": (620, 160, "spine"), "CAPA": (1040, 160, "spine"),
+    "MRBReview": (450, 280, "spine"), "SCAR": (620, 280, "spine"),
     "Action": (790, 280, "work"), "RootCause": (960, 280, "work"), "EffectivenessCheck": (1120, 280, "work"),
     "MRBDisposition": (450, 400, "work"), "SCAR8DResponse": (620, 400, "work"), "RootCauseAnalysis": (960, 400, "work"),
 }
@@ -437,10 +432,8 @@ def _up(child, parent, mid, dashed=False, cx=None, px=None, label=None):
 
 def diagram():
     edges = [
-        _up("AffectedItem", "QualityEvent", 105, px=600),
+        _up("QualityHold", "QualityEvent", 105, px=600),
         _up("NCR", "QualityEvent", 105),
-        _up("CAPA", "QualityEvent", 105, dashed=True, px=640),
-        _up("QualityHold", "AffectedItem", 220),
         _up("MRBReview", "NCR", 220, px=600),
         _up("SCAR", "NCR", 220),
         _up("MRBDisposition", "MRBReview", 340),
@@ -453,12 +446,11 @@ def diagram():
         _path([(760, 260), (760, 232), (660, 232), (660, 181)], True),
         _path([(820, 260), (820, 232), (1000, 232), (1000, 181)], True),
         '<text x="790" y="226" font-size="11" fill="#5b6575" text-anchor="middle" stroke="#fff" stroke-width="4" paint-order="stroke">one of three</text>',
-        # NCR -> CAPA
-        _path([(695, 160), (964, 160)], True, "CAPAId", 830, 154),
-        # MRBDisposition -> AffectedItem (optional)
-        _path([(375, 400), (360, 400), (360, 170), (346, 170)], True),
-        # AffectedItem -> master data
-        _path([(195, 160), (171, 160)]),
+        # QualityEvent -> CAPA (one CAPA can cover several events)
+        _path([(695, 50), (1040, 50), (1040, 139)], True, "CAPAId", 870, 44),
+        # QualityEvent -> master data (its traceability), QualityHold -> the held lot
+        _path([(545, 50), (95, 50), (95, 99)], True, "Traceability", 320, 44),
+        _path([(195, 160), (171, 160)], True),
     ]
     master_items = ["Product", "Material", "Lot", "SerialNumber", "Supplier", "PurchaseOrder",
                     "Receipt", "WorkOrder", "ProductionOperation", "InventoryLocation"]
@@ -477,13 +469,12 @@ def diagram():
               f'<path d="M30,600 L80,600" stroke="{LINE}" stroke-width="1.4" marker-end="url(#dm-arrow)"/><text x="90" y="604">Required link to its one parent</text>'
               f'<path d="M300,600 L350,600" stroke="{LINE}" stroke-width="1.4" stroke-dasharray="5 4" marker-end="url(#dm-arrow)"/><text x="360" y="604">Optional link</text>'
               f'<rect x="490" y="590" width="28" height="20" rx="5" fill="#e3edfb" stroke="#9dbbe6"/><text x="526" y="604">Main record</text>'
-              f'<rect x="640" y="590" width="28" height="20" rx="5" fill="#e8f5ec" stroke="#8cc7a0"/><text x="676" y="604">New entity</text>'
-              f'<rect x="785" y="590" width="28" height="20" rx="5" fill="#fff" stroke="#c9d1dc"/><text x="821" y="604">Child record</text>'
-              '<text x="940" y="604">Arrows point at the parent</text></g>')
+              f'<rect x="640" y="590" width="28" height="20" rx="5" fill="#fff" stroke="#c9d1dc"/><text x="676" y="604">Child record</text>'
+              '<text x="800" y="604">Each arrow starts at the record holding the link</text></g>')
     boxes = "".join(_box(n, x, y, st) for n, (x, y, st) in BOXES.items())
     return ('<div class="dm-wrap"><svg class="dm-diagram" viewBox="0 0 1215 625" role="img" '
             'aria-labelledby="dm-diagram-title" font-family="Inter, system-ui, sans-serif">'
-            '<title id="dm-diagram-title">Proposed entities: Quality Event at the top, then AffectedItem, NCR and CAPA; '
+            '<title id="dm-diagram-title">Proposed entities: Quality Event at the top, holding the traceability links and pointing at its CAPA; quality holds and NCRs under it; '
             'MRB review, SCAR, actions, root causes and effectiveness checks below them; files, approvals, comments and the '
             'audit log attach to any record.</title>'
             f'<defs><marker id="dm-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">'
