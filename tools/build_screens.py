@@ -26,23 +26,36 @@ def ic(name, cls="i"):
 # ---------- status -> pill variant (what the StatusBadge block does) ----------
 # grey: draft · blue: in progress · amber: waiting on someone · green: done · red: rejected or held
 VARIANT = {
-    # NCR: the NCRStatus values in the app's database
+    # Status lookups in the app's database, shown by Label
+    # NCRStatus
     "Draft": "", "Submitted": "info", "QA Triage": "warning", "Containment": "info", "Investigation": "info",
-    "Disposition": "warning", "Root Cause": "info", "CAPA Actions": "info", "Effectiveness": "info",
+    "Disposition": "warning",
     "QA Approval": "warning", "Closed": "success",
-    # Quality Event, MRB, CAPA: UI/UX spec until the database values are listed
-    "Under Review": "warning", "Contained": "info", "Action Required": "warning", "Verification": "info",
-    "Approved": "info", "Completed": "success", "Information Requested": "warning", "Rejected": "danger",
-    "Root Cause Identified": "info", "Action Plan": "info", "Implementation": "info", "Effectiveness Review": "info",
-    # SCAR, holds, actions, approvals
-    "Supplier Response": "warning", "Active": "danger", "Released": "success",
-    "Not Started": "", "In Progress": "info", "Verified": "success", "Pending": "", "Overdue": "danger",
+    # QualityEventStatus
+    "Under Review": "warning", "Contained": "info", "Action Required": "warning", "Verification": "info", "Reopened": "warning",
+    # MRBStatus
+    "Disposition Approved": "info", "Completed": "success",
+    # CAPAStatus
+    "Initiated": "", "Root Cause": "info", "Action Plan": "info", "Implementation": "info", "Effectiveness Verification": "info", "Quality Approval": "warning",
+    # SCARStatus
+    "Issued": "info", "Supplier Acknowledged": "info", "Containment Submitted": "warning", "Root Cause Submitted": "warning",
+    "Corrective Action Submitted": "warning", "Manufacturer Review": "warning",
+    # ActionStatus
+    "Not Started": "", "In Progress": "info", "Verified": "success",
+    # EffectivenessStatus
+    "Pending": "", "Monitoring": "info", "Met": "success", "Not Met": "danger",
+    # Not database statuses yet: approval decisions and holds (proposed lookups), and the overdue flag
+    "Approved": "success", "Information Requested": "warning", "Rejected": "danger",
+    "Active": "danger", "Released": "success", "Overdue": "danger",
 }
-NCR_STATUSES = ["Draft", "Submitted", "QA Triage", "Containment", "Investigation", "Disposition",
-                "Root Cause", "CAPA Actions", "Effectiveness", "QA Approval", "Closed"]
-QE_STATUSES = ["Draft", "Submitted", "Under Review", "Contained", "Investigation", "Action Required", "Verification", "Closed"]
-MRB_STATUSES = ["Draft", "Under Review", "Approved", "Completed"]
-CAPA_STATUSES = ["Draft", "Investigation", "Root Cause Identified", "Action Plan", "Implementation", "Effectiveness Review", "Closed"]
+# NCRStatus without Root Cause, CAPA Actions and Effectiveness: that work is the CAPA's
+NCR_STATUSES = ["Draft", "Submitted", "QA Triage", "Containment", "Investigation", "Disposition", "QA Approval", "Closed"]
+QE_STATUSES = ["Draft", "Submitted", "Under Review", "Contained", "Investigation", "Action Required", "Verification", "Closed", "Reopened"]
+MRB_STATUSES = ["Draft", "Under Review", "Disposition Approved", "Completed"]
+CAPA_STATUSES = ["Initiated", "Containment", "Investigation", "Root Cause", "Action Plan", "Implementation",
+                 "Effectiveness Verification", "Quality Approval", "Closed"]
+SCAR_STATUSES = ["Draft", "Issued", "Supplier Acknowledged", "Containment Submitted", "Root Cause Submitted",
+                 "Corrective Action Submitted", "Manufacturer Review", "Implementation", "Effectiveness Verification", "Closed"]
 
 
 def pill(label, variant=""):
@@ -291,9 +304,9 @@ ROWS = [
     ("NCR-2026-00143", "Shaft diameter out of tolerance", "RM-1042", "Containment", "High", "RM48-9817", True, "ABC Precision Components", "Maria Lopez", "08/25/2026", False),
     ("NCR-2026-00142", "Porosity in housing casting", "CS-2210", "Disposition", "Medium", "CS22-4410", True, "Northline Castings", "Kevin Jones", "08/22/2026", False),
     ("NCR-2026-00141", "Label misprint on carton", "PK-0311", "Submitted", "Low", "PK03-1187", False, "Internal (Packaging)", "Sarah Mitchell", "08/21/2026", False),
-    ("NCR-2026-00140", "Thread pitch gauge failure", "FS-0880", "CAPA Actions", "Medium", "FS08-2291", False, "Summit Fasteners", "Maria Lopez", "08/18/2026", False),
+    ("NCR-2026-00140", "Thread pitch gauge failure", "FS-0880", "Disposition", "Medium", "FS08-2291", False, "Summit Fasteners", "Maria Lopez", "08/18/2026", False),
     ("NCR-2026-00139", "Seal hardness below specification", "PL-5520", "QA Triage", "High", "PL55-0712", True, "Delta Polymer Supply", "David Kim", "08/15/2026", True),
-    ("NCR-2026-00138", "Weld spatter on mounting bracket", "FG-31007", "Effectiveness", "Low", "WIP-31007-B", False, "Internal (Line 3)", "Kevin Jones", "08/12/2026", False),
+    ("NCR-2026-00138", "Weld spatter on mounting bracket", "FG-31007", "QA Approval", "Low", "WIP-31007-B", False, "Internal (Line 3)", "Kevin Jones", "08/12/2026", False),
     ("NCR-2026-00137", "Heat-treat certificate missing", "RM-2040", "Investigation", "Critical", "RM20-5530", True, "Keystone Alloys", "Maria Lopez", "08/11/2026", True),
     ("NCR-2026-00136", "Surface scratches on cover", "FG-20415", "Draft", "Low", "FG20-0098", False, "Internal (Paint)", "Sarah Mitchell", "08/10/2026", False),
     ("NCR-2026-00135", "Bore runout out of tolerance", "MC-7781", "QA Approval", "Medium", "MC77-3302", False, "Internal (Machining)", "David Kim", "08/07/2026", False),
@@ -395,8 +408,8 @@ def qe_list():
 
 MRB_ROWS = [
     ("MRB-2026-00084", "CS22-4410 castings", "NCR-2026-00142", "Under Review", "60", "Use As Is (proposed)", "2 of 3", "Today", "Kevin Jones", False),
-    ("MRB-2026-00083", "PL55-0712 seals", "NCR-2026-00139", "Information Requested", "300", "Return to Vendor (proposed)", "1 of 3", "09/14/2026", "David Kim", True),
-    ("MRB-2026-00082", "FS08-2291 fasteners", "NCR-2026-00140", "Approved", "1,200", "Sort / 100% Inspect", "3 of 3", "09/10/2026", "Maria Lopez", False),
+    ("MRB-2026-00083", "PL55-0712 seals", "NCR-2026-00139", "Under Review", "300", "Return to Vendor (proposed)", "1 of 3", "09/14/2026", "David Kim", True),
+    ("MRB-2026-00082", "FS08-2291 fasteners", "NCR-2026-00140", "Disposition Approved", "1,200", "Sort / 100% Inspect", "3 of 3", "09/10/2026", "Maria Lopez", False),
     ("MRB-2026-00081", "RM-1042 shafts, 160 held", "NCR-2026-00143", "Completed", "160", "Sort / 100% Inspect", "4 of 4", "08/29/2026", "Maria Lopez", False),
     ("MRB-2026-00080", "MC77-3302 housings", "NCR-2026-00135", "Under Review", "24", "Rework (proposed)", "0 of 3", "09/18/2026", "David Kim", False),
     ("MRB-2026-00079", "PK03-1187 cartons", "NCR-2026-00141", "Draft", "4,000", "–", "–", "–", "Sarah Mitchell", False),
@@ -412,20 +425,20 @@ def mrb_list():
         title="MRB list", active="MRB", heading="Material Review Board", new_label="New MRB",
         desc="Decisions on nonconforming material: what to do with it and who approved",
         kpis=[("Under review", "3", "Waiting on approvers", False), ("Waiting on me", "1", "MRB-2026-00084 · due today", False),
-              ("Information requested", "1", "Past its decision date", True), ("Completed (30 days)", "5", "1,960 units dispositioned", False)],
-        statuses=MRB_STATUSES + ["Information Requested", "Rejected"],
+              ("Information requested", "1", "An approver asked a question · past due", True), ("Completed (30 days)", "5", "1,960 units dispositioned", False)],
+        statuses=MRB_STATUSES,
         extra_filters=[["Any disposition", "Use As Is", "Rework", "Repair", "Sort / 100% Inspect", "Scrap", "Return to Vendor"], ["Any approver", "Me"]],
         headers=["MRB", "Material · NCR", "Status", "Quantity", "Disposition", "Approvals", "Decision due", "Requested by"],
         rows=rows, count="Showing 1–7 of 7 MRBs", search="Search MRB number, NCR, material or lot")
 
 
 CAPA_ROWS = [
-    ("CAPA-2026-00034", "Fastener torque loss at customer", "QE-2026-00191 · complaint", "Investigation", "High", "Summit Fasteners", "0 of 0", "Maria Lopez", "11/15/2026", False),
-    ("CAPA-2026-00033", "Seal hardness drift", "NCR-2026-00139", "Root Cause Identified", "High", "Delta Polymer Supply", "0 of 0", "David Kim", "11/01/2026", False),
+    ("CAPA-2026-00034", "Fastener torque loss at customer", "QE-2026-00191 · complaint", "Containment", "High", "Summit Fasteners", "0 of 0", "Maria Lopez", "11/15/2026", False),
+    ("CAPA-2026-00033", "Seal hardness drift", "NCR-2026-00139", "Root Cause", "High", "Delta Polymer Supply", "0 of 0", "David Kim", "11/01/2026", False),
     ("CAPA-2026-00032", "Paint adhesion on covers", "QE-2026-00189", "Action Plan", "Medium", "Internal (Paint)", "0 of 3", "Kevin Jones", "10/20/2026", False),
     ("CAPA-2026-00031", "Tool-wear drift on RM-1042", "NCR-2026-00143 · SCAR-2026-00024", "Implementation", "High", "ABC Precision Components", "2 of 4", "Maria Lopez", "10/30/2026", False),
     ("CAPA-2026-00030", "Heat-treat certificates missing", "NCR-2026-00137", "Implementation", "Critical", "Keystone Alloys", "1 of 3", "Maria Lopez", "09/12/2026", True),
-    ("CAPA-2026-00029", "Weld spatter on brackets", "NCR-2026-00138", "Effectiveness Review", "Low", "Internal (Line 3)", "3 of 3", "Kevin Jones", "10/05/2026", False),
+    ("CAPA-2026-00029", "Weld spatter on brackets", "NCR-2026-00138", "Effectiveness Verification", "Low", "Internal (Line 3)", "3 of 3", "Kevin Jones", "10/05/2026", False),
     ("CAPA-2026-00027", "Wrong resin grade received", "NCR-2026-00131", "Closed", "Medium", "Delta Polymer Supply", "2 of 2", "Kevin Jones", "08/30/2026", False),
 ]
 
@@ -438,7 +451,7 @@ def capa_list():
         title="CAPA list", active="CAPA", heading="Corrective and Preventive Actions", new_label="New CAPA",
         desc="Root causes being found and fixed, and checks that the fixes worked",
         kpis=[("Open CAPAs", "6", "2 started this month", False), ("In implementation", "2", "3 of 7 actions verified", False),
-              ("Effectiveness review", "1", "Check ends 10/05/2026", False), ("Past due", "1", "CAPA-2026-00030", True)],
+              ("Effectiveness verification", "1", "Check ends 10/05/2026", False), ("Past due", "1", "CAPA-2026-00030", True)],
         statuses=CAPA_STATUSES, extra_filters=[SEVERITIES, ["Any supplier", "ABC Precision Components", "Delta Polymer Supply", "Keystone Alloys", "Summit Fasteners", "Internal"], OWNERS],
         headers=["CAPA", "Title · started from", "Status", "Severity", "Supplier / area", "Actions verified", "Owner", "Due"],
         rows=rows, count="Showing 1–7 of 7 CAPAs", search="Search CAPA number, title, supplier or linked record")
@@ -580,8 +593,8 @@ def qe_workspace():
                                         (False, "SCAR-2026-00024 waiting on supplier", "Response due 09/18/2026"),
                                         (False, "CAPA-2026-00031 in Implementation"), (False, "1 overdue action")],
                   "Move to Verification becomes available when every linked record is done."),
-        related([("NCR-2026-00143", "NCR", "CAPA Actions"), ("MRB-2026-00081", "MRB · Sort / 100% inspect", "Completed"),
-                 ("SCAR-2026-00024", "SCAR · ABC Precision Components", "Supplier Response"), ("CAPA-2026-00031", "CAPA", "Implementation"),
+        related([("NCR-2026-00143", "NCR", "Closed"), ("MRB-2026-00081", "MRB · Sort / 100% inspect", "Completed"),
+                 ("SCAR-2026-00024", "SCAR · ABC Precision Components", "Manufacturer Review"), ("CAPA-2026-00031", "CAPA", "Implementation"),
                  ("HOLD-2026-00057", "Hold · RM48-9817", "Active")]),
         assistant("RM-1042 shafts from ABC Precision were 0.28 mm oversize. 25 units rejected, 40 shipped to one customer, root cause traced to tool wear at the supplier.",
                   "<strong>Next step.</strong> Send a reminder to Mark Stevens: the SCAR response is due in 3 days."),
@@ -700,7 +713,7 @@ def capa_workspace():
     effect = card("Effectiveness check",
                   text_field("Success criteria", "No dimensional NCRs on RM-1042 across the next three supplier lots, over at least 60 days.", req=True)
                   + grid(3, field("Review period", "60 days", inp("60")), field("Starts", "When every action is verified"),
-                         field("Result", "Not started", sel("Not started", ["Not started", "Effective", "Not Effective"]))))
+                         field("Status", status("Pending"), sel("Pending", ["Pending", "Monitoring", "Met", "Not Met"]))))
     events = [("09/02/2026 08:45", "Maria Lopez", "created this CAPA from NCR-2026-00143 on the assistant’s suggestion"),
               ("09/09/2026 16:20", "Maria Lopez", "confirmed the root cause and escape point"),
               ("09/09/2026 16:25", "Maria Lopez", "moved the CAPA to Action Plan"),
@@ -708,23 +721,23 @@ def capa_workspace():
               ("09/12/2026 15:30", "Sarah Mitchell", "verified 2 supplier actions with photos from ABC Precision")]
     side = "".join([
         readiness("Closure readiness", [(True, "Root cause and escape point confirmed"), (False, "Corrective actions verified", "2 of 4"),
-                                        (False, "Effectiveness check not started"), (False, "Effectiveness result recorded")],
-                  "Close CAPA needs every action verified and an Effective result (BR-008, BR-009)."),
-        related([("QE-2026-00187", "Quality Event", "Investigation"), ("NCR-2026-00143", "NCR", "CAPA Actions"),
-                 ("SCAR-2026-00024", "SCAR · ABC Precision Components", "Supplier Response"), ("NCR-2025-00412", "Similar NCR, 03/14/2025", "Closed")]),
+                                        (False, "Effectiveness check not started"), (False, "Effectiveness status is Met")],
+                  "Close CAPA needs every action verified and the effectiveness status Met (BR-008, BR-009)."),
+        related([("QE-2026-00187", "Quality Event", "Investigation"), ("NCR-2026-00143", "NCR", "Closed"),
+                 ("SCAR-2026-00024", "SCAR · ABC Precision Components", "Manufacturer Review"), ("NCR-2025-00412", "Similar NCR, 03/14/2025", "Closed")]),
         assistant("Repeat oversize defect on RM-1042, traced to manual tool-life tracking at the supplier. Two of four actions are verified.",
                   "<strong>Check the scope.</strong> RM-1043 and RM-1050 run on the same lathe; consider adding their next lots to the effectiveness check."),
     ])
     return workspace(
         title="CAPA Workspace", active="CAPA", back=("CAPA", "capa-list.html"), kind="CAPA",
         number="CAPA-2026-00031", pills=status("Implementation") + severity("High"), subtitle="Stop tool-wear drift on RM-1042 at ABC Precision Components",
-        primary=("Move to Effectiveness Review", "arrow-right", "Available when all 4 actions are verified"),
+        primary=("Move to Effectiveness Verification", "arrow-right", "Available when all 4 actions are verified"),
         actions=[("Edit", "pencil-simple"), ("Add Action", "plus"), ("Send Reminder", "bell")],
         more="Find Similar Events, Assign, Export PDF, Copy Link",
         key_fields=[("Quality Event", link("QE-2026-00187", "qe-workspace.html")), ("NCR", link("NCR-2026-00143", "ncr-workspace.html")),
                     ("SCAR", link("SCAR-2026-00024")), ("Supplier", "ABC Precision Components"), ("Owner", "Maria Lopez"),
                     ("Opened", num("09/02/2026")), ("Due", num("10/30/2026")), ("Source", "NCR and SCAR")],
-        lifecycle=CAPA_STATUSES, current=4, alert="",
+        lifecycle=CAPA_STATUSES, current=5, alert="",
         tabs=[("overview", "Overview", "", overview), ("root", "Root cause", "", root), ("actions", "Actions", "4", actions_html),
               ("effectiveness", "Effectiveness", "", effect), ("activity", "Activity", "5", activity(events)),
               ("attachments", "Attachments", "2", attachments([("Tool-life counter photo.jpg", "Evidence", "Mark Stevens"),
@@ -751,7 +764,7 @@ def home():
     counts = [("Open events", "12"), ("Contained", "4"), ("Awaiting approval", "3"), ("Overdue actions", "2")]
     count_html = "".join(f'<div class="app-kpi"><span class="app-kpi-label">{l}</span><span class="app-kpi-value app-num">{v}</span></div>' for l, v in counts)
     mine = [("Approve", link("MRB-2026-00084"), "Disposition for CS22-4410 castings", "Today", "Pending"),
-            ("Review", link("SCAR-2026-00024"), "8D response from ABC Precision Components", "09/18/2026", "Supplier Response"),
+            ("Review", link("SCAR-2026-00024"), "8D response from ABC Precision Components", "09/18/2026", "Manufacturer Review"),
             ("Verify", link("CAPA-2026-00031", "capa-workspace.html"), "Raise final inspection sampling to 1 in 10", "09/16/2026", "Completed"),
             ("Follow up", link("MRB-2026-00081", "mrb-workspace.html"), "Return 25 rejected units to supplier", "09/12/2026", "Overdue")]
     mine_html = card("My work", table(["", "Record", "What", "Due", "Status"],

@@ -90,11 +90,11 @@
 <div class="card">
 <p>The StatusBadge block maps each status to one of five pill colors by what it means, so a status looks the same on every screen. In OutSystems, the lookup’s <code>Color</code> attribute can hold the variant name.</p>
 <table class="dm"><thead><tr><th>Pill</th><th>Means</th><th>Statuses</th></tr></thead><tbody>
-<tr><td><code>app-pill</code> (grey)</td><td>Not started</td><td>Draft, Not Started, Pending</td></tr>
-<tr><td><code>app-pill-info</code> (blue)</td><td>In progress</td><td>NCR: Submitted, Containment, Investigation, Root Cause, CAPA Actions, Effectiveness. Quality Event: Submitted, Contained, Investigation, Verification. MRB: Approved. CAPA: everything between Draft and Closed. Actions: In Progress.</td></tr>
-<tr><td><code>app-pill-warning</code> (amber)</td><td>Waiting on someone</td><td>NCR: QA Triage, Disposition, QA Approval. Quality Event: Under Review, Action Required. MRB: Under Review, Information Requested. SCAR: Supplier Response.</td></tr>
-<tr><td><code>app-pill-success</code> (green)</td><td>Done</td><td>Closed, Completed, Verified, Released</td></tr>
-<tr><td><code>app-pill-danger</code> (red)</td><td>Blocked or held</td><td>Rejected, Overdue, an Active hold, the HOLD marker</td></tr>
+<tr><td><code>app-pill</code> (grey)</td><td>Not started</td><td>Draft, Initiated, Not Started, Pending (effectiveness and approvals)</td></tr>
+<tr><td><code>app-pill-info</code> (blue)</td><td>In progress</td><td>NCR: Submitted, Containment, Investigation. Quality Event: Submitted, Contained, Investigation, Verification. MRB: Disposition Approved. CAPA: Containment through Effectiveness Verification. SCAR: Issued, Supplier Acknowledged, Implementation, Effectiveness Verification. Actions: In Progress. Effectiveness: Monitoring.</td></tr>
+<tr><td><code>app-pill-warning</code> (amber)</td><td>Waiting on someone</td><td>NCR: QA Triage, Disposition, QA Approval. Quality Event: Under Review, Action Required, Reopened. MRB: Under Review. CAPA: Quality Approval. SCAR: Containment, Root Cause and Corrective Action Submitted, Manufacturer Review. An approver’s Information Requested.</td></tr>
+<tr><td><code>app-pill-success</code> (green)</td><td>Done</td><td>Closed, Completed, Verified, Met, an Approved decision, Released</td></tr>
+<tr><td><code>app-pill-danger</code> (red)</td><td>Blocked or held</td><td>Not Met, a Rejected decision, Overdue, an Active hold, the HOLD marker</td></tr>
 </tbody></table>
 <p class="muted">Severity: Low and Medium as plain text, High amber, Critical red.</p>
 </div>
