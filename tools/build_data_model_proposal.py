@@ -280,7 +280,7 @@ CreatedById: User*
 CreatedDate: DateTime*""",
          ["EntityType: RecordType instead. It had no record Id"]),
         ("AuditLog", "Every change, status move and reopen, with its reason.", RECORD_LINK + """
-ActionType: Text*
+~ Event: Text* | Renamed from ActionType, so it isn't confused with the ActionType lookup. What happened: Created, Status changed, Reopened…
 PerformedById: User*
 PerformedDate: DateTime*
 Details: Text""",
@@ -395,7 +395,7 @@ PLAN = [
         "Add an index on <code>RecordTypeId</code> + <code>RecordId</code> (entity › Indexes › New Index). "
         "Delete <code>RelatedEntityType</code>, <code>QualityEventId</code>, <code>CAPAId</code>, <code>NCRId</code> and <code>EffectivenessCheckId</code>.",
         "<strong>Comment:</strong> add <code>RecordTypeId</code> and <code>RecordId</code> the same way, with the same index. Delete <code>EntityType</code>.",
-        "<strong>AuditLog:</strong> add <code>RecordTypeId</code> and <code>RecordId</code>, with the index. Delete <code>EntityType</code> and <code>QualityEventId</code>.",
+        "<strong>AuditLog:</strong> add <code>RecordTypeId</code> and <code>RecordId</code>, with the index. Rename the Text attribute <code>ActionType</code> to <code>Event</code> (select it and change its Name; Service Studio updates the places that use it). Delete <code>EntityType</code> and <code>QualityEventId</code>.",
         "<strong>Approval:</strong> add <code>RecordTypeId</code> and <code>RecordId</code> with the index, <code>RequestedDate</code> (Date Time, mandatory) and <code>ApprovalStatusId</code> (ApprovalStatus Identifier, mandatory). "
         "Set <code>ApprovalDate</code> to Is Mandatory = No (it stays empty until the approver decides). Delete <code>EntityType</code> and the Text <code>ApprovalStatus</code>. "
         "Add a unique index on <code>RecordTypeId</code> + <code>RecordId</code> + <code>ApproverId</code>: that enforces the spec’s “no one can approve twice”.",
@@ -408,7 +408,7 @@ PLAN = [
             "<strong>Lists of a record’s actions</strong> (a CAPA’s actions, an NCR’s containment): filter Action on RecordTypeId and RecordId. For containment, also <code>ActionTypeId = Entities.ActionType.Containment</code>.",
             "<strong>My Actions:</strong> one aggregate on Action filtered by <code>OwnerId</code>. To show each action’s record number, add With-or-Without joins to QualityEvent, NCR, MRBReview, CAPA and SCAR, each with the condition <code>Action.RecordTypeId = Entities.RecordType.X and Action.RecordId = X.Id</code>.",
             "<strong>Evidence on an action:</strong> upload it as a File with RecordType Action and the action’s Id.",
-            "<strong>Writing the audit log:</strong> every place that creates an AuditLog row sets RecordTypeId and RecordId instead of the old fields.",
+            "<strong>Writing the audit log:</strong> every place that creates an AuditLog row sets RecordTypeId and RecordId instead of the old fields, and fills Event where it used to fill ActionType.",
             "<strong>Approvals:</strong> requesting one creates a row with ApprovalStatus Pending and RequestedDate = now; deciding sets the status, ApprovalDate and comments.",
             "<strong>CreateAction</strong> (or wherever actions are created) requires RecordTypeId, RecordId and ActionTypeId.",
         ),
@@ -481,7 +481,7 @@ PLAN = [
             "<strong>Starting a CAPA</strong> from a Quality Event, NCR or SCAR: create the CAPA with <code>SourceId</code> set, then set the Quality Event’s <code>CAPAId</code>. To add another event to an existing CAPA, set that event’s <code>CAPAId</code>.",
             "<strong>Root cause tab:</strong> investigation summary, confirmed root cause and escape point are the RootCause row with <code>IsConfirmed</code> = True. The “before Action Plan” rule checks that one exists.",
             "<strong>Effectiveness tab and closing:</strong> use the EffectivenessCheck row. Closing requires its <code>StatusId</code> = Met (or a documented manager exception). Verified by and date are <code>CheckedById</code> and <code>CheckDate</code>.",
-            "<strong>Reopening:</strong> write an AuditLog row (RecordType CAPA, ActionType “Reopened”, Details = the reason) and move the CAPA back to Investigation.",
+            "<strong>Reopening:</strong> write an AuditLog row (RecordType CAPA, Event “Reopened”, Details = the reason) and move the CAPA back to Investigation.",
             "<strong>Root cause evidence:</strong> Files with RecordType RootCause.",
         ),
         PUBLISH,
