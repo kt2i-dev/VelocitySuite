@@ -260,6 +260,7 @@ ActionDescription: Text*
 ActionDetails: Text
 ExpectedOutcome: Text
 PriorityId: Priority
+ActionScopeId: ActionScope | Internal or External: who carries it out
 ~ DepartmentId: Department | Was free text
 # People and dates
 OwnerId: User*
@@ -282,7 +283,6 @@ VerificationDate: DateTime
 ~ QuantityRejected: Decimal""",
          ["QualityEventId, NCRId, MRBReviewId, CAPAId, SCARId, SourceEntityType: RecordType and RecordId instead, so an action can belong to any record",
           "ActionType (Text): ActionTypeId instead",
-          "ActionScopeId: External means a supplier action, which is ActionType Supplier",
           "LinkedSectionId: tied the data to the Quality Event screen's tabs. ActionType Containment marks containment actions",
           "EvidenceId, NoteUploadedDate, NoteUploadedby: evidence is a File on the action, which records who uploaded it and when"]),
         ("File", "An attachment on any record.", RECORD_LINK + """
@@ -325,11 +325,10 @@ Details: Text""",
     ]),
     ("Static entities (lookups)", "static", "Their records, and what changes, are under Lookups below.", [
         ("Standard lookups", "Text Id, with Color: ActionStatus, ActionType, AttachmentCategory, CAPACategory, CAPASource, CAPAStatus, DispositionType, EventSource, NCRStatus, QualityEventStatus, RootCauseCategory, SCARStatus, Severity. "
-         "Without Color: AnalysisMethod, ApprovalStatus, QualityHoldStatus, RecordType, ReviewStatus. ActionStatus and QualityEventStatus also have IsFinal.", STANDARD_STATIC, []),
+         "Without Color: ActionScope, AnalysisMethod, ApprovalStatus, QualityHoldStatus, RecordType, ReviewStatus. ActionStatus and QualityEventStatus also have IsFinal.", STANDARD_STATIC, []),
         ("Integer Id", "Priority and EffectivenessStatus as they are. MRBStatus gains Order and Is_Active. DateRangeOption stays as a screen filter.", "Id: Integer*\nLabel: Text*\n~ Order: Integer* | Added to MRBStatus\n~ Is_Active: Boolean* | Added to MRBStatus\ncolor: Text", []),
         ("Deleted lookups", "", "", [
             "ActionSource: the same list as RecordType, and nothing uses it",
-            "ActionScope: External means a supplier action, which is ActionType Supplier",
             "ActionSection: the Quality Event screen's tab names, not data",
             "InvestigationStepStatus: ActionStatus has the same values, and investigation steps are Actions",
             "RiskClassification: Severity already says how bad it is",
@@ -356,7 +355,7 @@ DECIDED = [
     "<strong>Master data is your own and mocked.</strong> The Receipt, SerialNumber and EventType changes can be made directly.",
     "<strong>Approvals and comments get the link they were missing</strong> (<code>RecordTypeId</code> and <code>RecordId</code>).",
     "<strong>NCRStatus drops Root Cause, CAPA Actions and Effectiveness:</strong> they repeat the CAPA's lifecycle, and one CAPA can cover several events. An NCR closes once its material is dispositioned; its CAPA carries on and shows in the NCR's related records.",
-    "<strong>Built from the full model</strong> (12/02/2026): all 28 lookups with their records, and the 42 entities listed. Duplicates removed: 8 tables (ContainmentAction, the five NCR investigation tables, Escalation, EffectivenessCriterion) and 6 lookups (ActionSource, ActionScope, ActionSection, InvestigationStepStatus, RiskClassification, MRBDispositionType).",
+    "<strong>Built from the full model</strong> (12/02/2026): all 28 lookups with their records, and the 42 entities listed. Duplicates removed: 8 tables (ContainmentAction, the five NCR investigation tables, Escalation, EffectivenessCriterion) and 5 lookups (ActionSource, ActionSection, InvestigationStepStatus, RiskClassification, MRBDispositionType). <strong>ActionScope stays</strong> (Internal, External): an action can be, say, Containment and carried out at the supplier, which ActionType alone can’t say.",
     "<strong>Root cause categories follow the spec:</strong> People, Machine, Method, Material, Measurement, Environment, Supplier, Design, Documentation, Training, System, plus Other. 5 Whys, Fishbone and Causal Factor are methods, in AnalysisMethod.",
     "<strong>Dispositions follow the spec's eight:</strong> Use As Is, Rework, Repair, Sort / 100% Inspect, Scrap, Return to Vendor, Deviation / Concession, Reclassify.",
 ]
@@ -369,7 +368,7 @@ QUESTIONS = [
 ]
 
 # The proposal's lookups: the app's records with changes marked.
-DELETED_LOOKUPS = {"ActionSource", "ActionScope", "ActionSection", "InvestigationStepStatus", "RiskClassification", "MRBDispositionType"}
+DELETED_LOOKUPS = {"ActionSource", "ActionSection", "InvestigationStepStatus", "RiskClassification", "MRBDispositionType"}
 _rcc = [("People", "People"), ("Machine", "Machine"), ("Method", "Method"), ("Material", "Material"), ("Measurement", "Measurement"),
         ("Environment", "Environment"), ("Supplier", "Supplier"), ("Design", "Design"), ("Documentation", "Documentation"),
         ("Training", "Training"), ("System", "System"), ("Other", "Other")]
@@ -417,7 +416,7 @@ LOOKUP_CHANGES = {
     "DispositionType": "Add the spec’s other five dispositions.",
     "RootCauseCategory": "Replace with the spec’s categories. The methods are in AnalysisMethod.",
     "AnalysisMethod": "Now used by RootCause.",
-    "ActionSource": "Delete the lookup.", "ActionScope": "Delete the lookup.", "ActionSection": "Delete the lookup.",
+    "ActionSource": "Delete the lookup.", "ActionSection": "Delete the lookup.",
     "InvestigationStepStatus": "Delete the lookup.", "RiskClassification": "Delete the lookup.", "MRBDispositionType": "Delete the lookup.",
 }
 
@@ -491,8 +490,8 @@ PLAN = [
         "<strong>Action:</strong> " + RL + ". Set <code>ActionTypeId</code> to Is Mandatory = Yes. "
         "Add <code>DepartmentId</code> (Department Identifier) and <code>QuantityInspected</code>, <code>QuantityAccepted</code>, <code>QuantityRejected</code> (Decimal). Rename <code>plannedStartDate</code> → <code>PlannedStartDate</code>. "
         "Delete <code>ActionType</code> (Text), <code>Department</code> (Text), <code>SourceEntityType</code>, <code>QualityEventId</code>, <code>NCRId</code>, <code>MRBReviewId</code>, <code>CAPAId</code>, <code>SCARId</code>, "
-        "<code>EvidenceId</code>, <code>NoteUploadedDate</code>, <code>NoteUploadedby</code>, <code>ActionScopeId</code> and <code>LinkedSectionId</code>.",
-        "<strong>Delete the static entities <code>ActionScope</code> and <code>ActionSection</code>.</strong>",
+        "<code>EvidenceId</code>, <code>NoteUploadedDate</code>, <code>NoteUploadedby</code> and <code>LinkedSectionId</code>. Keep <code>ActionScopeId</code>.",
+        "<strong>Delete the static entity <code>ActionSection</code>.</strong> Keep <code>ActionScope</code> (Internal, External).",
         "<strong>File:</strong> " + RL + ". Delete <code>RelatedEntityType</code>, <code>QualityEventId</code>, <code>CAPAId</code>, <code>NCRId</code>, <code>EffectivenessCheckId</code> and <code>ActionID</code>.",
         "<strong>Comment:</strong> " + RL + ". Delete <code>EntityType</code>.",
         "<strong>AuditLog:</strong> add <code>RecordTypeId</code> (RecordType Identifier, mandatory). Rename <code>EntityId</code> → <code>RecordId</code> and set it to Is Mandatory = Yes. Add an index on the two. "
@@ -505,7 +504,6 @@ PLAN = [
             "<strong>Shared blocks</strong> (Attachments, Comments, Activity, Approvals, Actions): replace their record inputs with two, <code>RecordTypeId</code> and <code>RecordId</code>. Filter on both, and set both when creating a row. Each screen passes its own, e.g. <code>Entities.RecordType.NCR</code> and the NCR’s Id.",
             "<strong>Lists of a record’s actions</strong> (a CAPA’s actions, an NCR’s containment): filter Action on RecordTypeId and RecordId. For containment, also <code>ActionTypeId = Entities.ActionType.Containment</code>.",
             "<strong>Quality Event tabs that filtered on <code>LinkedSectionId</code>:</strong> the Containment tab filters on ActionType Containment; every other tab shows all the event’s actions, or drops its actions list.",
-            "<strong><code>ActionScopeId</code> External:</strong> use ActionType Supplier.",
             "<strong>My Actions:</strong> one aggregate on Action filtered by <code>OwnerId</code>. To show each action’s record number, add With-or-Without joins to QualityEvent, NCR, MRBReview, CAPA and SCAR, each with the condition <code>Action.RecordTypeId = Entities.RecordType.X and Action.RecordId = X.Id</code>.",
             "<strong>Evidence and notes on an action:</strong> upload them as a File with RecordType Action and the action’s Id. File’s UploadedById and UploadDate replace NoteUploadedby and NoteUploadedDate.",
             "<strong>Department on an action:</strong> a Department dropdown instead of a text box.",
