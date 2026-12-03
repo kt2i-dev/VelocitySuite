@@ -82,7 +82,6 @@ Perform100PercentInspection: Boolean | Ticked at creation; the inspection itself
           "ProductionStopRequired, StopProduction, BlockShipment, NotifyQualityManager, NotifySupplier: escalations. They and the Escalation table repeated each other; each escalation is now an Action of type Escalation on the event"]),
         ("NCR", "Nonconformance Report: the formal record of a Quality Event's nonconforming material.", """
 # Identity
-NCRNumber: Text*
 ~ QualityEventId: QualityEvent* | Its one parent, one NCR per event (unique index). Problem, defect, severity, traceability and CAPA come from here. An NCR created directly creates its Quality Event first
 DateCreated: DateTime*
 CreatedById: User*
@@ -106,7 +105,8 @@ VerifiedById: User | Who verified containment
 MRBRequired: Boolean
 CAPARequired: Boolean
 SCARRequired: Boolean""",
-         ["Product, Material, Lot, SerialNumber, WorkOrder, Supplier, PurchaseOrder, Receipt, InventoryLocation, DefectCode, SupplierLot: read from the Quality Event",
+         ["NCRNumber: the number shown on screen (such as NCR-2026-00143) is worked out from the Id, so there's nothing to store or keep unique",
+          "Product, Material, Lot, SerialNumber, WorkOrder, Supplier, PurchaseOrder, Receipt, InventoryLocation, DefectCode, SupplierLot: read from the Quality Event",
           "ProblemTitle, ProblemDescription: read from the Quality Event",
           "ActualCondition (same as ObservedCondition)",
           "DefectType: the Quality Event's DefectCategory",
@@ -116,7 +116,6 @@ SCARRequired: Boolean""",
           "ContainmentStatus: shown from its containment Actions",
           "CustomerImpact, RegulatoryImpact: moved to the Quality Event"]),
         ("MRBReview", "A Material Review Board review of an NCR's material.", """
-~ MRBNumber: Text* | Now mandatory, like the other record numbers
 NCRId: NCR* | Its one parent
 ReviewDate: DateTime*
 ReviewedById: User*
@@ -126,7 +125,8 @@ CustomerExposure: Text
 EngineeringInformation: Text
 ProposedDispositionId: DispositionType
 EstimatedDispositionCost: Currency""",
-         ["QualityEventId: reached through the NCR",
+         ["MRBNumber: the number shown on screen (such as MRB-2026-00081) is worked out from the Id, so there's nothing to store or keep unique",
+          "QualityEventId: reached through the NCR",
           "LotId, InventoryLocationId, QuantityAffected: read from the Quality Event",
           "DefectDescription, Specification: from the NCR and Quality Event",
           "ApprovalHistoryId: pointed the wrong way (one review, one approval). Approvals now point at the review"]),
@@ -140,7 +140,6 @@ Comments: Text""",
          []),
         ("CAPA", "Corrective and Preventive Action. It links to nothing: Quality Events point at the CAPA that addresses them, so one CAPA can cover several events. A CAPA from an audit or trend has no events.", """
 # Identity
-~ CAPANumber: Text* | Now mandatory, like NCRNumber and SCARNumber
 ~ Title: Text* | Now mandatory
 Description: Text
 CategoryId: CAPACategory*
@@ -159,7 +158,8 @@ Scope: Text
 ReviewPeriodDays: Integer
 ClosedOn: DateTime
 ClosedById: User""",
-         ["QualityEventId: pointed the wrong way, allowing only one event per CAPA. Quality Events point at their CAPA instead (QualityEvent.CAPAId)",
+         ["CAPANumber: the number shown on screen (such as CAPA-2026-00031) is worked out from the Id, so there's nothing to store or keep unique",
+          "QualityEventId: pointed the wrong way, allowing only one event per CAPA. Quality Events point at their CAPA instead (QualityEvent.CAPAId)",
           "NCRId: reached through the NCR's Quality Event",
           "SCARId: reached through the SCAR's Quality Event. SourceId records that the CAPA started from a SCAR",
           "InvestigationSummary, ConfirmedRootCause, EscapePoint: kept on RootCause only",
@@ -167,7 +167,6 @@ ClosedById: User""",
           "ReopenReason, ReopenedById: a CAPA can be reopened more than once, so each reopen is an AuditLog entry with its reason"]),
         ("SCAR", "Supplier Corrective Action Request. Started from a Quality Event (and so its NCR), or on its own for a supplier audit or repeat poor performance.", """
 # Identity
-SCARNumber: Text*
 QualityEventId: QualityEvent | Its parent. Empty for a supplier audit or repeat poor performance
 SupplierId: Supplier* | Who it's addressed to
 SupplierContactId: SupplierContact
@@ -183,7 +182,8 @@ ManufacturerVerificationNote: Text
 IssueDate: Date
 ResponseDueDate: Date
 SupplierAcknowledgementDate: Date""",
-         ["NCRId: reached through the Quality Event, which has one NCR",
+         ["SCARNumber: the number shown on screen (such as SCAR-2026-00024) is worked out from the Id, so there's nothing to store or keep unique",
+          "NCRId: reached through the Quality Event, which has one NCR",
           "ProductId, MaterialId, PurchaseOrderId, ReceiptId, InternalPartNumber, SupplierLot, QuantityAffected: read from the Quality Event",
           "SupplierSite: on Supplier",
           "EvidenceId: files point at the SCAR instead"]),
@@ -228,7 +228,6 @@ ManufacturerComment: Text
 SubmittedDate: DateTime""",
          ["AttachmentFileId: files point at the response instead"]),
         ("QualityHold", "A hold on material until it's released.", """
-HoldNumber: Text*
 ~ QualityEventId: QualityEvent* | Its one parent, now mandatory
 LotId: Lot | What's held. Can be a different lot from the event's, such as a finished-goods lot found by Lot Trace
 InventoryLocationId: InventoryLocation | Where it's held
@@ -239,7 +238,8 @@ PlacedById: User
 ~ QualityHoldStatusId: QualityHoldStatus* | Renamed from QualityHoldStatus, now mandatory
 ~ ReleasedById: User | Renamed from ReleaseAuthorizationId
 ReleaseDate: DateTime""",
-         ["NCRId: reached through the Quality Event", "MaterialId: reached through the lot"]),
+         ["HoldNumber: the number shown on screen (such as HOLD-2026-00057) is worked out from the Id, so there's nothing to store or keep unique",
+          "NCRId: reached through the Quality Event", "MaterialId: reached through the lot"]),
     ]),
     ("Removed tables", "removed", "Each of these repeated another table. Their rows become rows of the table named.", [
         ("ContainmentAction", "Repeated its Action's owner, due date, status, completion date and evidence. A containment step is an Action with ActionType Containment, which keeps the three inspection counts.", "", []),
@@ -359,6 +359,7 @@ DECIDED = [
     "<strong>NCRStatus drops Root Cause, CAPA Actions and Effectiveness:</strong> they repeat the CAPA's lifecycle, and one CAPA can cover several events. An NCR closes once its material is dispositioned; its CAPA carries on and shows in the NCR's related records.",
     "<strong>Built from the full model</strong> (12/02/2026): all 28 lookups with their records, and the 42 entities listed. Duplicates removed: 8 tables (ContainmentAction, the five NCR investigation tables, Escalation, EffectivenessCriterion) and 5 lookups (ActionSource, ActionSection, InvestigationStepStatus, RiskClassification, MRBDispositionType). <strong>ActionScope stays</strong> (Internal, External): an action can be, say, Containment and carried out at the supplier, which ActionType alone can’t say.",
     "<strong>Root cause categories follow the spec:</strong> People, Machine, Method, Material, Measurement, Environment, Supplier, Design, Documentation, Training, System, plus Other. 5 Whys, Fishbone and Causal Factor are methods, in AnalysisMethod.",
+    "<strong>Record numbers aren’t stored.</strong> NCRNumber, MRBNumber, CAPANumber, SCARNumber and HoldNumber go. Screens show <code>NCR-2026-00143</code> and the like from the record’s Id and year, through one function. Nothing to generate or keep unique, and the Quality Event (which never had a number field) works the same way. Numbers keep counting across years and drafts use them up; if gap-free yearly numbering is ever needed, add a stored field then.",
     "<strong>Dispositions follow the spec's eight:</strong> Use As Is, Rework, Repair, Sort / 100% Inspect, Scrap, Return to Vendor, Deviation / Concession, Reclassify.",
 ]
 
@@ -530,10 +531,11 @@ PLAN = [
         PUBLISH,
     ]),
     ("Phase 4 · NCR", [
+        "<strong>Add a function <code>RecordNumber</code></strong> (inputs Prefix Text, RecordDate Date Time, Id Long Integer; output Text) returning <code>Prefix + \"-\" + Year(RecordDate) + \"-\" + FormatText(Id, 5, 5, True, \"0\")</code>. Every screen shows record numbers through it: QE with DateTimeDetected, NCR with DateCreated, MRB with ReviewDate, CAPA with DateCreated, SCAR with IssueDate (CurrDate() while it’s a draft), HOLD with DatePlaced. To search by number, take the digits after the last dash and filter on Id.",
         "<strong>Add a unique index on <code>QualityEventId</code></strong> (Indexes › New Index › add QualityEventId › Is Unique = Yes). This is the one-NCR-per-event rule. Set the attribute’s Delete Rule to Protect.",
         "<strong>Add</strong> <code>ProposedDispositionId</code> (DispositionType Identifier), <code>ResponsibleDepartmentId</code> (Department Identifier), <code>InvestigationFindings</code> (Text, length 2000) and <code>InvestigationConclusion</code> (Text, length 2000).",
         "<strong>Rename</strong> <code>ContainmentVerificationResul</code> → <code>ContainmentResult</code> and <code>ContainmentVerificationComme</code> → <code>ContainmentComments</code>.",
-        "<strong>Delete these 24 attributes:</strong> <code>ProductId</code>, <code>MaterialId</code>, <code>LotId</code>, <code>SerialNumberId</code>, <code>WorkOrderId</code>, <code>SupplierId</code>, "
+        "<strong>Delete these 25 attributes:</strong> <code>NCRNumber</code>, <code>ProductId</code>, <code>MaterialId</code>, <code>LotId</code>, <code>SerialNumberId</code>, <code>WorkOrderId</code>, <code>SupplierId</code>, "
         "<code>PurchaseOrderId</code>, <code>ReceiptId</code>, <code>InventoryLocationId</code>, <code>DefectCodeId</code>, <code>SupplierLot</code>, <code>ProblemTitle</code>, <code>ProblemDescription</code>, "
         "<code>ActualCondition</code>, <code>DefectType</code>, <code>QuantityAffected</code>, <code>QuantitySuspect</code>, <code>ImmediateAction</code>, <code>ContainmentStatus</code>, <code>ProposedDisposition</code> (Text), "
         "<code>RiskClassificationId</code>, <code>ResponsibleDepartment</code> (Text), <code>CustomerImpact</code> and <code>RegulatoryImpact</code>.",
@@ -554,8 +556,8 @@ PLAN = [
         PUBLISH,
     ]),
     ("Phase 5 · MRB", [
-        "<strong>MRBReview:</strong> set <code>MRBNumber</code> and <code>MRBStatusId</code> to Is Mandatory = Yes, and <code>NCRId</code>’s Delete Rule to Protect. "
-        "Delete <code>QualityEventId</code>, <code>LotId</code>, <code>InventoryLocationId</code>, <code>QuantityAffected</code>, <code>DefectDescription</code>, <code>Specification</code> and <code>ApprovalHistoryId</code>.",
+        "<strong>MRBReview:</strong> set <code>MRBStatusId</code> to Is Mandatory = Yes, and <code>NCRId</code>’s Delete Rule to Protect. "
+        "Delete <code>MRBNumber</code>, <code>QualityEventId</code>, <code>LotId</code>, <code>InventoryLocationId</code>, <code>QuantityAffected</code>, <code>DefectDescription</code>, <code>Specification</code> and <code>ApprovalHistoryId</code>.",
         "<strong>MRBDisposition:</strong> change <code>DispositionTypeId</code>’s Data Type from MRBDispositionType Identifier to DispositionType Identifier. Add <code>Quantity</code> (Decimal). Set <code>MRBReviewId</code>’s Delete Rule to Delete.",
         "<strong>Delete the static entity <code>MRBDispositionType</code>.</strong>",
         FIX + _ul(
@@ -567,7 +569,7 @@ PLAN = [
     ]),
     ("Phase 6 · SCAR", [
         "<strong>SCAR:</strong> add <code>OwnerId</code> (User Identifier). Keep <code>QualityEventId</code> optional, with Delete Rule Protect. "
-        "Delete <code>NCRId</code>, <code>SupplierSite</code>, <code>ProductId</code>, <code>MaterialId</code>, <code>PurchaseOrderId</code>, <code>ReceiptId</code>, "
+        "Delete <code>SCARNumber</code>, <code>NCRId</code>, <code>SupplierSite</code>, <code>ProductId</code>, <code>MaterialId</code>, <code>PurchaseOrderId</code>, <code>ReceiptId</code>, "
         "<code>InternalPartNumber</code>, <code>SupplierLot</code>, <code>QuantityAffected</code> and <code>EvidenceId</code>.",
         "<strong>SCAR8DResponse:</strong> rename <code>ReviewStatus</code> → <code>ReviewStatusId</code> (it’s already a ReviewStatus Identifier). Delete <code>AttachmentFileId</code>. Set <code>SCARId</code>’s Delete Rule to Delete.",
         FIX + _ul(
@@ -579,8 +581,8 @@ PLAN = [
         PUBLISH,
     ]),
     ("Phase 7 · CAPA, root cause and effectiveness", [
-        "<strong>CAPA:</strong> set <code>CAPANumber</code> and <code>Title</code> to Is Mandatory = Yes. "
-        "Delete <code>QualityEventId</code>, <code>NCRId</code>, <code>SCARId</code>, <code>InvestigationSummary</code>, <code>ConfirmedRootCause</code>, <code>EscapePoint</code>, "
+        "<strong>CAPA:</strong> set <code>Title</code> to Is Mandatory = Yes. "
+        "Delete <code>CAPANumber</code>, <code>QualityEventId</code>, <code>NCRId</code>, <code>SCARId</code>, <code>InvestigationSummary</code>, <code>ConfirmedRootCause</code>, <code>EscapePoint</code>, "
         "<code>EffectivenessResult</code>, <code>VerifiedById</code>, <code>VerificationDate</code>, <code>ReopenReason</code> and <code>ReopenedById</code>.",
         "<strong>RootCause:</strong> set <code>CAPAId</code> to Is Mandatory = Yes, Delete Rule Delete. Add <code>AnalysisMethodId</code> (AnalysisMethod Identifier). Rename <code>RootCause</code> → <code>Statement</code> (and make it mandatory), "
         "<code>InvestigativeSummary</code> → <code>InvestigationSummary</code>, <code>EscapePointText</code> → <code>EscapePoint</code>. "
@@ -604,7 +606,7 @@ PLAN = [
     ]),
     ("Phase 8 · Quality holds", [
         "<strong>QualityHold:</strong> set <code>QualityEventId</code> to Is Mandatory = Yes, Delete Rule Protect. Rename <code>QualityHoldStatus</code> → <code>QualityHoldStatusId</code> (it’s already a QualityHoldStatus Identifier) and set it to Is Mandatory = Yes. "
-        "Rename <code>ReleaseAuthorizationId</code> → <code>ReleasedById</code>. Delete <code>NCRId</code> and <code>MaterialId</code>.",
+        "Rename <code>ReleaseAuthorizationId</code> → <code>ReleasedById</code>. Delete <code>HoldNumber</code>, <code>NCRId</code> and <code>MaterialId</code>.",
         FIX + _ul("A hold’s NCR comes through its Quality Event; its material through <code>Lot.MaterialId</code>.",
                   "Placing a hold sets QualityHoldStatus Active; releasing sets Released, ReleasedById and ReleaseDate.",
                   "The HOLD marker shows for lots with a hold in Active or Partially Released."),
