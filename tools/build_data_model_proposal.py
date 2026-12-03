@@ -254,7 +254,6 @@ ReleaseDate: DateTime""",
     ("Attached to any record", "cross", "These point at the record they belong to, with a record type and Id. No record points at them, which removes every loop that ran through File.", [
         ("Action", "Every task, on any record: the spec says one Action type is used everywhere (Quality Event, NCR, MRB, CAPA, SCAR, containment, audit, effectiveness). One table, so My Actions is one query.", RECORD_LINK + """
 # Task
-ActionNumber: Integer
 ~ ActionTypeId: ActionType* | Now mandatory. Containment, Inspection, Supplier, Corrective, Validation, Preventive, Escalation
 ActionDescription: Text*
 ActionDetails: Text
@@ -286,7 +285,8 @@ VerificationDate: DateTime
          ["QualityEventId, NCRId, MRBReviewId, CAPAId, SCARId, SourceEntityType: RecordType and RecordId instead, so an action can belong to any record",
           "ActionType (Text): ActionTypeId instead",
           "LinkedSectionId: tied the data to the Quality Event screen's tabs. ActionType Containment marks containment actions",
-          "EvidenceId: evidence is a File on the action, which records who uploaded it and when"]),
+          "EvidenceId: evidence is a File on the action, which records who uploaded it and when",
+          "ActionNumber: not used by the spec or screens. Actions are listed by due or creation date, and the Id identifies one"]),
         ("File", "An attachment on any record.", RECORD_LINK + """
 FileName: Text*
 AttachmentCategoryId: AttachmentCategory*
@@ -492,7 +492,7 @@ PLAN = [
         "<strong>Action:</strong> " + RL + ". Set <code>ActionTypeId</code> to Is Mandatory = Yes. "
         "Add <code>DepartmentId</code> (Department Identifier) and <code>QuantityInspected</code>, <code>QuantityAccepted</code>, <code>QuantityRejected</code> (Decimal). Rename <code>plannedStartDate</code> → <code>PlannedStartDate</code>. "
         "Delete <code>ActionType</code> (Text), <code>Department</code> (Text), <code>SourceEntityType</code>, <code>QualityEventId</code>, <code>NCRId</code>, <code>MRBReviewId</code>, <code>CAPAId</code>, <code>SCARId</code>, "
-        "<code>EvidenceId</code> and <code>LinkedSectionId</code>. Keep <code>ActionScopeId</code>, <code>ImplementationNotes</code>, <code>NoteUploadedDate</code> and <code>NoteUploadedby</code>.",
+        "<code>EvidenceId</code>, <code>LinkedSectionId</code> and <code>ActionNumber</code>. Keep <code>ActionScopeId</code>, <code>ImplementationNotes</code>, <code>NoteUploadedDate</code> and <code>NoteUploadedby</code>.",
         "<strong>Delete the static entity <code>ActionSection</code>.</strong> Keep <code>ActionScope</code> (Internal, External).",
         "<strong>File:</strong> " + RL + ". Delete <code>RelatedEntityType</code>, <code>QualityEventId</code>, <code>CAPAId</code>, <code>NCRId</code>, <code>EffectivenessCheckId</code> and <code>ActionID</code>.",
         "<strong>Comment:</strong> " + RL + ". Delete <code>EntityType</code>.",
