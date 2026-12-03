@@ -272,6 +272,9 @@ CompletionDate: Date
 # Progress
 ActionStatusId: ActionStatus*
 Progress: Integer
+ImplementationNotes: Text | What was done
+NoteUploadedDate: Date | When ImplementationNotes was last written
+NoteUploadedby: User | Who wrote it
 ApprovalRequired: Boolean
 EvidenceRequired: Boolean
 VerifiedById: User
@@ -283,8 +286,7 @@ VerificationDate: DateTime
          ["QualityEventId, NCRId, MRBReviewId, CAPAId, SCARId, SourceEntityType: RecordType and RecordId instead, so an action can belong to any record",
           "ActionType (Text): ActionTypeId instead",
           "LinkedSectionId: tied the data to the Quality Event screen's tabs. ActionType Containment marks containment actions",
-          "EvidenceId, NoteUploadedDate, NoteUploadedby: evidence is a File on the action, which records who uploaded it and when",
-          "ImplementationNotes: what was done goes in a Comment on the action when it's completed"]),
+          "EvidenceId: evidence is a File on the action, which records who uploaded it and when"]),
         ("File", "An attachment on any record.", RECORD_LINK + """
 FileName: Text*
 AttachmentCategoryId: AttachmentCategory*
@@ -490,7 +492,7 @@ PLAN = [
         "<strong>Action:</strong> " + RL + ". Set <code>ActionTypeId</code> to Is Mandatory = Yes. "
         "Add <code>DepartmentId</code> (Department Identifier) and <code>QuantityInspected</code>, <code>QuantityAccepted</code>, <code>QuantityRejected</code> (Decimal). Rename <code>plannedStartDate</code> → <code>PlannedStartDate</code>. "
         "Delete <code>ActionType</code> (Text), <code>Department</code> (Text), <code>SourceEntityType</code>, <code>QualityEventId</code>, <code>NCRId</code>, <code>MRBReviewId</code>, <code>CAPAId</code>, <code>SCARId</code>, "
-        "<code>EvidenceId</code>, <code>NoteUploadedDate</code>, <code>NoteUploadedby</code>, <code>ImplementationNotes</code> and <code>LinkedSectionId</code>. Keep <code>ActionScopeId</code>.",
+        "<code>EvidenceId</code> and <code>LinkedSectionId</code>. Keep <code>ActionScopeId</code>, <code>ImplementationNotes</code>, <code>NoteUploadedDate</code> and <code>NoteUploadedby</code>.",
         "<strong>Delete the static entity <code>ActionSection</code>.</strong> Keep <code>ActionScope</code> (Internal, External).",
         "<strong>File:</strong> " + RL + ". Delete <code>RelatedEntityType</code>, <code>QualityEventId</code>, <code>CAPAId</code>, <code>NCRId</code>, <code>EffectivenessCheckId</code> and <code>ActionID</code>.",
         "<strong>Comment:</strong> " + RL + ". Delete <code>EntityType</code>.",
@@ -505,8 +507,7 @@ PLAN = [
             "<strong>Lists of a record’s actions</strong> (a CAPA’s actions, an NCR’s containment): filter Action on RecordTypeId and RecordId. For containment, also <code>ActionTypeId = Entities.ActionType.Containment</code>.",
             "<strong>Quality Event tabs that filtered on <code>LinkedSectionId</code>:</strong> the Containment tab filters on ActionType Containment; every other tab shows all the event’s actions, or drops its actions list.",
             "<strong>My Actions:</strong> one aggregate on Action filtered by <code>OwnerId</code>. To show each action’s record number, add With-or-Without joins to QualityEvent, NCR, MRBReview, CAPA and SCAR, each with the condition <code>Action.RecordTypeId = Entities.RecordType.X and Action.RecordId = X.Id</code>.",
-            "<strong>Evidence and notes on an action:</strong> upload them as a File with RecordType Action and the action’s Id. File’s UploadedById and UploadDate replace NoteUploadedby and NoteUploadedDate.",
-            "<strong>Completing an action:</strong> the owner adds a Comment on the action (RecordType Action, the action’s Id) saying what was done. It replaces ImplementationNotes.",
+            "<strong>Evidence and notes on an action:</strong> upload evidence as a File with RecordType Action and the action’s Id; File records who uploaded it and when. ImplementationNotes stays, with NoteUploadedby and NoteUploadedDate set whenever it’s saved.",
             "<strong>Department on an action:</strong> a Department dropdown instead of a text box.",
             "<strong>Writing the audit log:</strong> every place that creates an AuditLog row sets RecordTypeId and RecordId instead of the old fields, and fills Event where it used to fill ActionType.",
             "<strong>Approvals:</strong> requesting one creates a row with ApprovalStatus Pending and RequestedDate = now; deciding sets the status, ApprovalDate and comments.",
