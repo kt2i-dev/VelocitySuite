@@ -329,9 +329,11 @@ Details: Text""",
         ("Standard lookups", "Text Id, with Color: ActionStatus, ActionType, AttachmentCategory, CAPACategory, CAPASource, CAPAStatus, DispositionType, EventSource, NCRStatus, QualityEventStatus, RootCauseCategory, SCARStatus, Severity. "
          "Without Color: ActionScope, AnalysisMethod, ApprovalStatus, QualityHoldStatus, RecordType, ReviewStatus. ActionStatus and QualityEventStatus also have IsFinal.", STANDARD_STATIC, []),
         ("Integer Id", "Priority and EffectivenessStatus as they are. MRBStatus gains Order and Is_Active. DateRangeOption stays as a screen filter.", "Id: Integer*\nLabel: Text*\n~ Order: Integer* | Added to MRBStatus\n~ Is_Active: Boolean* | Added to MRBStatus\ncolor: Text", []),
+        ("Screen tabs", "New: QualityEventTab, NCRTab, MRBReviewTab and CAPATab. Each record screen's tabs, so screens refer to Entities.NCRTab.Containment instead of a bare number, and a tab can be reordered or hidden through Order and Is_Active. No record stores them.",
+         "Id: Integer*\nLabel: Text*\nOrder: Integer*\nIs_Active: Boolean*", []),
         ("Deleted lookups", "", "", [
             "ActionSource: the same list as RecordType, and nothing uses it",
-            "ActionSection: the Quality Event screen's tab names, not data",
+            "ActionSection: tab names stored on each Action. Tabs are screen state; the screen tab lookups drive them now",
             "InvestigationStepStatus: ActionStatus has the same values, and investigation steps are Actions",
             "RiskClassification: Severity already says how bad it is",
             "MRBDispositionType: Approved and Rejected are an approval (ApprovalStatus). The disposition itself is DispositionType"]),
@@ -360,6 +362,7 @@ DECIDED = [
     "<strong>Built from the full model</strong> (12/02/2026): all 28 lookups with their records, and the 42 entities listed. Duplicates removed: 8 tables (ContainmentAction, the five NCR investigation tables, Escalation, EffectivenessCriterion) and 5 lookups (ActionSource, ActionSection, InvestigationStepStatus, RiskClassification, MRBDispositionType). <strong>ActionScope stays</strong> (Internal, External): an action can be, say, Containment and carried out at the supplier, which ActionType alone can’t say.",
     "<strong>Root cause categories follow the spec:</strong> People, Machine, Method, Material, Measurement, Environment, Supplier, Design, Documentation, Training, System, plus Other. 5 Whys, Fishbone and Causal Factor are methods, in AnalysisMethod.",
     "<strong>Record numbers aren’t stored.</strong> NCRNumber, MRBNumber, CAPANumber, SCARNumber and HoldNumber go. Screens show <code>NCR-2026-00143</code> and the like from the record’s Id and year, through one function. Nothing to generate or keep unique, and the Quality Event (which never had a number field) works the same way. Numbers keep counting across years and drafts use them up; if gap-free yearly numbering is ever needed, add a stored field then.",
+    "<strong>Screen tabs are lookups.</strong> QualityEventTab, NCRTab, MRBReviewTab and CAPATab drive each record screen's tabs, so screens name the tab (<code>Entities.NCRTab.Containment</code>) instead of using a bare number, and Order and Is_Active reorder or hide one. Unlike ActionSection, no record stores them.",
     "<strong>Dispositions follow the spec's eight:</strong> Use As Is, Rework, Repair, Sort / 100% Inspect, Scrap, Return to Vendor, Deviation / Concession, Reclassify.",
 ]
 
@@ -377,6 +380,18 @@ _rcc = [("People", "People"), ("Machine", "Machine"), ("Method", "Method"), ("Ma
         ("Training", "Training"), ("System", "System"), ("Other", "Other")]
 NEW_DISPOSITIONS = [("Repair", "Repair"), ("Sort", "Sort / 100% Inspect"), ("ReturnToVendor", "Return to Vendor"),
                     ("Deviation", "Deviation / Concession"), ("Reclassify", "Reclassify")]
+
+
+def _tabs(*names):
+    return [(n.replace(" ", ""), n) for n in names]
+
+
+TAB_LOOKUPS = [
+    ("QualityEventTab", _tabs("Overview", "Impact", "Actions", "Activity", "Attachments")),
+    ("NCRTab", _tabs("Overview", "Containment", "Investigation", "Disposition", "Activity", "Attachments")),
+    ("MRBReviewTab", _tabs("Disposition", "Actions", "Approvals", "Activity", "Attachments")),
+    ("CAPATab", _tabs("Overview", "Root Cause", "Actions", "Effectiveness", "Activity", "Attachments")),
+]
 
 
 def proposed_lookups():
@@ -406,6 +421,9 @@ def proposed_lookups():
             recs = [r for r in recs if r[0] in ("Process", "FiveWhys", "Fishbone", "CausalFactor")] + _rcc
             added |= {(name, i) for i, _ in _rcc if i not in ("Material", "Other")}
         values.append((name, recs))
+    for name, recs in TAB_LOOKUPS:
+        values.append((name, recs))
+        added |= {(name, i) for i, _ in recs}
     return values, removed, added
 
 
@@ -419,6 +437,8 @@ LOOKUP_CHANGES = {
     "DispositionType": "Add the spec’s other five dispositions.",
     "RootCauseCategory": "Replace with the spec’s categories. The methods are in AnalysisMethod.",
     "AnalysisMethod": "Now used by RootCause.",
+    "QualityEventTab": "New. Drives the Quality Event screen’s tabs.", "NCRTab": "New. Drives the NCR screen’s tabs.",
+    "MRBReviewTab": "New. Drives the MRB screen’s tabs.", "CAPATab": "New. Drives the CAPA screen’s tabs.",
     "ActionSource": "Delete the lookup.", "ActionSection": "Delete the lookup.",
     "InvestigationStepStatus": "Delete the lookup.", "RiskClassification": "Delete the lookup.", "MRBDispositionType": "Delete the lookup.",
 }
@@ -824,8 +844,8 @@ def build():
     vals, removed, added = proposed_lookups()
     out.append('<h2 id="lookups">Lookups</h2><div class="card">'
                + current.status_table(vals, removed, added, LOOKUP_CHANGES,
-                                      note="The app's 28 lookups with their records. <strong>Bold</strong>: new or changed. Struck through: deleted. "
-                                           "Integer Ids are shown as numbers.")
+                                      note="The app's 28 lookups with their records, plus the four new screen tab lookups. <strong>Bold</strong>: new or changed. Struck through: deleted. "
+                                           "Integer Ids are shown as numbers; the tab lookups show their record names.")
                + "</div>")
     out.append('<h2 id="decided">Decided</h2><div class="card"><ul>' + "".join(f"<li>{d}</li>" for d in DECIDED) + "</ul></div>")
     out.append('<h2 id="questions">Open questions</h2><div class="card"><ol>' + "".join(f"<li>{q}</li>" for q in QUESTIONS) + "</ol></div>")
