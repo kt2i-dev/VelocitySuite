@@ -271,9 +271,6 @@ CompletionDate: Date
 # Progress
 ActionStatusId: ActionStatus*
 Progress: Integer
-ImplementationNotes: Text | What was done
-NoteUploadedDate: Date | When ImplementationNotes was last written
-NoteUploadedby: User | Who wrote it
 ApprovalRequired: Boolean
 EvidenceRequired: Boolean
 VerifiedById: User
@@ -286,7 +283,8 @@ VerificationDate: DateTime
           "ActionType (Text): ActionTypeId instead",
           "LinkedSectionId: tied the data to the Quality Event screen's tabs. ActionType Containment marks containment actions",
           "EvidenceId: evidence is a File on the action, which records who uploaded it and when",
-          "ActionNumber: not used by the spec or screens. Actions are listed by due or creation date, and the Id identifies one"]),
+          "ActionNumber: not used by the spec or screens. Actions are listed by due or creation date, and the Id identifies one",
+          "ImplementationNotes, NoteUploadedby, NoteUploadedDate: notes are Comments on the action, which keep every note with its author and time instead of overwriting one"]),
         ("File", "An attachment on any record.", RECORD_LINK + """
 FileName: Text*
 AttachmentCategoryId: AttachmentCategory*
@@ -362,6 +360,7 @@ DECIDED = [
     "<strong>Built from the full model</strong> (12/02/2026): all 28 lookups with their records, and the 42 entities listed. Duplicates removed: 8 tables (ContainmentAction, the five NCR investigation tables, Escalation, EffectivenessCriterion) and 5 lookups (ActionSource, ActionSection, InvestigationStepStatus, RiskClassification, MRBDispositionType). <strong>ActionScope stays</strong> (Internal, External): an action can be, say, Containment and carried out at the supplier, which ActionType alone can’t say.",
     "<strong>Root cause categories follow the spec:</strong> People, Machine, Method, Material, Measurement, Environment, Supplier, Design, Documentation, Training, System, plus Other. 5 Whys, Fishbone and Causal Factor are methods, in AnalysisMethod.",
     "<strong>Record numbers aren’t stored.</strong> NCRNumber, MRBNumber, CAPANumber, SCARNumber and HoldNumber go. Screens show <code>NCR-2026-00143</code> and the like from the record’s Id and year, through one function. Nothing to generate or keep unique, and the Quality Event (which never had a number field) works the same way. Numbers keep counting across years and drafts use them up; if gap-free yearly numbering is ever needed, add a stored field then.",
+    "<strong>Action notes are Comments.</strong> ImplementationNotes, NoteUploadedby and NoteUploadedDate go: a Comment on the action (RecordType Action) keeps every note with its author and time, where the field kept only the last one. Completing an action requires a comment.",
     "<strong>Screen tabs are lookups.</strong> QualityEventTab, NCRTab, MRBReviewTab and CAPATab drive each record screen's tabs, so screens name the tab (<code>Entities.NCRTab.Containment</code>) instead of using a bare number, and Order and Is_Active reorder or hide one. Unlike ActionSection, no record stores them.",
     "<strong>Dispositions follow the spec's eight:</strong> Use As Is, Rework, Repair, Sort / 100% Inspect, Scrap, Return to Vendor, Deviation / Concession, Reclassify.",
 ]
@@ -513,7 +512,7 @@ PLAN = [
         "<strong>Action:</strong> " + RL + ". Set <code>ActionTypeId</code> to Is Mandatory = Yes. "
         "Add <code>DepartmentId</code> (Department Identifier) and <code>QuantityInspected</code>, <code>QuantityAccepted</code>, <code>QuantityRejected</code> (Decimal). Rename <code>plannedStartDate</code> → <code>PlannedStartDate</code>. "
         "Delete <code>ActionType</code> (Text), <code>Department</code> (Text), <code>SourceEntityType</code>, <code>QualityEventId</code>, <code>NCRId</code>, <code>MRBReviewId</code>, <code>CAPAId</code>, <code>SCARId</code>, "
-        "<code>EvidenceId</code>, <code>LinkedSectionId</code> and <code>ActionNumber</code>. Keep <code>ActionScopeId</code>, <code>ImplementationNotes</code>, <code>NoteUploadedDate</code> and <code>NoteUploadedby</code>.",
+        "<code>EvidenceId</code>, <code>LinkedSectionId</code> and <code>ActionNumber</code>. Keep <code>ActionScopeId</code>. Delete <code>ImplementationNotes</code>, <code>NoteUploadedDate</code> and <code>NoteUploadedby</code> once the screens use Comments for action notes.",
         "<strong>Delete the static entity <code>ActionSection</code>.</strong> Keep <code>ActionScope</code> (Internal, External).",
         "<strong>File:</strong> " + RL + ". Delete <code>RelatedEntityType</code>, <code>QualityEventId</code>, <code>CAPAId</code>, <code>NCRId</code>, <code>EffectivenessCheckId</code> and <code>ActionID</code>. Delete <code>FileSize</code> once the Quality Event and CAPA screens are rebuilt without the attachments size summary.",
         "<strong>Comment:</strong> " + RL + ". Delete <code>EntityType</code>.",
@@ -528,7 +527,7 @@ PLAN = [
             "<strong>Lists of a record’s actions</strong> (a CAPA’s actions, an NCR’s containment): filter Action on RecordTypeId and RecordId. For containment, also <code>ActionTypeId = Entities.ActionType.Containment</code>.",
             "<strong>Quality Event tabs that filtered on <code>LinkedSectionId</code>:</strong> the Containment tab filters on ActionType Containment; every other tab shows all the event’s actions, or drops its actions list.",
             "<strong>My Actions:</strong> one aggregate on Action filtered by <code>OwnerId</code>. To show each action’s record number, add With-or-Without joins to QualityEvent, NCR, MRBReview, CAPA and SCAR, each with the condition <code>Action.RecordTypeId = Entities.RecordType.X and Action.RecordId = X.Id</code>.",
-            "<strong>Evidence and notes on an action:</strong> upload evidence as a File with RecordType Action and the action’s Id; File records who uploaded it and when. ImplementationNotes stays, with NoteUploadedby and NoteUploadedDate set whenever it’s saved.",
+            "<strong>Evidence and notes on an action:</strong> upload evidence as a File with RecordType Action and the action’s Id; File records who uploaded it and when. Notes are Comments with RecordType Action and the action’s Id. Mark Complete opens a popup with a required comment (the spec’s completion notes), saves it as a Comment, then sets the status.",
             "<strong>Department on an action:</strong> a Department dropdown instead of a text box.",
             "<strong>Writing the audit log:</strong> every place that creates an AuditLog row sets RecordTypeId and RecordId instead of the old fields, and fills Event where it used to fill ActionType.",
             "<strong>Approvals:</strong> requesting one creates a row with ApprovalStatus Pending and RequestedDate = now; deciding sets the status, ApprovalDate and comments.",
