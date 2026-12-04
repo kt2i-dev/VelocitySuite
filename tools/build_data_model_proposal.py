@@ -294,10 +294,10 @@ Description: Text
 UploadedById: User*
 UploadDate: DateTime*
 ContentType: Text
-FileSize: Long Integer
 FileContent: Binary Data
 FileUrl: Text | For files stored elsewhere. Use FileContent or FileUrl, not both""",
-         ["QualityEventId, CAPAId, NCRId, EffectivenessCheckId, ActionID, RelatedEntityType: RecordType and RecordId instead"]),
+         ["QualityEventId, CAPAId, NCRId, EffectivenessCheckId, ActionID, RelatedEntityType: RecordType and RecordId instead",
+          "FileSize: no screen shows it. The attachments list shows name, category, uploader and date"]),
         ("Approval", "One approver's decision on a record: an MRB review, a CAPA closure…", RECORD_LINK + """
 ApproverId: User*
 + RequestedDate: DateTime*
@@ -495,7 +495,7 @@ PLAN = [
         "Delete <code>ActionType</code> (Text), <code>Department</code> (Text), <code>SourceEntityType</code>, <code>QualityEventId</code>, <code>NCRId</code>, <code>MRBReviewId</code>, <code>CAPAId</code>, <code>SCARId</code>, "
         "<code>EvidenceId</code>, <code>LinkedSectionId</code> and <code>ActionNumber</code>. Keep <code>ActionScopeId</code>, <code>ImplementationNotes</code>, <code>NoteUploadedDate</code> and <code>NoteUploadedby</code>.",
         "<strong>Delete the static entity <code>ActionSection</code>.</strong> Keep <code>ActionScope</code> (Internal, External).",
-        "<strong>File:</strong> " + RL + ". Delete <code>RelatedEntityType</code>, <code>QualityEventId</code>, <code>CAPAId</code>, <code>NCRId</code>, <code>EffectivenessCheckId</code> and <code>ActionID</code>.",
+        "<strong>File:</strong> " + RL + ". Delete <code>RelatedEntityType</code>, <code>QualityEventId</code>, <code>CAPAId</code>, <code>NCRId</code>, <code>EffectivenessCheckId</code> and <code>ActionID</code>. Delete <code>FileSize</code> once the Quality Event and CAPA screens are rebuilt without the attachments size summary.",
         "<strong>Comment:</strong> " + RL + ". Delete <code>EntityType</code>.",
         "<strong>AuditLog:</strong> add <code>RecordTypeId</code> (RecordType Identifier, mandatory). Rename <code>EntityId</code> → <code>RecordId</code> and set it to Is Mandatory = Yes. Add an index on the two. "
         "Rename <code>ActionType</code> → <code>Event</code>. Delete <code>EntityType</code> and <code>QualityEventId</code>.",
