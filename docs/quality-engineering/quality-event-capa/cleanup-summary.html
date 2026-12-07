@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cleanup Summary</title>
+<link rel="stylesheet" href="../../assets/site.css"></head>
+<body><main><nav class="mock-home" aria-label="Mockup navigation"><a href="../../index.html"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/></svg>Mockups home</a></nav>
+<p class="crumbs"><a href="../index.html">Quality / Engineering</a> › <a href="index.html">Quality Event &amp; Corrective Action Management</a> ›</p>
+<h1>Database and screen cleanup: summary</h1>
+<p class="muted">12/07/2026 · <code>VS_MFG_QualityAssurance</code></p>
+<div class="toc"><a href="#summary">Summary</a><a href="#model">Data model</a><a href="#screens">Screens</a><a href="#rules">Rules users will notice</a><a href="#todo">Still to do</a></div>
+
+<h2 id="summary">Summary</h2>
+<div class="card">
+<p>The Quality Event &amp; CAPA module now runs on a simpler data model, and the Quality Event, NCR, MRB and CAPA screens are rebuilt as one detail/edit screen each. Entities go from 42 to 34 and links between records from 96 to 45.</p>
+<p>Plan phases 1–5 and 7 are done. SCAR (phase 6), quality holds (phase 8), master data (phase 9) and the final check are still to do. The full plan, attribute by attribute, is on the <a class="inl" href="data-model-proposal.html#steps">data model proposal</a> page.</p>
+</div>
+
+<h2 id="model">Data model</h2>
+<p class="muted">Each record now has one parent, and every fact is stored once. Traceability lives only on the Quality Event, and the records below it read it from there.</p>
+<div class="card"><div class="dm-wrap"><table class="dm"><thead><tr><th>Area</th><th>What changed</th></tr></thead><tbody>
+<tr><td>Actions, files, comments, approvals, audit log</td><td>Each points at its record through <code>RecordTypeId</code> + <code>RecordId</code>, with an index on the two. Approvals have a unique index on record + approver, so no one approves twice.</td></tr>
+<tr><td>Tasks</td><td>Containment steps, NCR investigation steps, next steps and escalations are all Actions with an ActionType. ContainmentAction, Escalation and the five NCR investigation tables are deleted.</td></tr>
+<tr><td>Action</td><td><code>ActionNumber</code>, <code>ImplementationNotes</code>, <code>NoteUploadedby</code> and <code>NoteUploadedDate</code> are removed. Notes are Comments on the action. ActionScope stays.</td></tr>
+<tr><td>File</td><td><code>FileSize</code> and the old per-record links are removed. Evidence is a File on the action.</td></tr>
+<tr><td>Quality Event</td><td>The only home of lot, product, material, supplier lot, PO, receipt, work order, location, quantities, problem text, severity and impact. <code>CAPAId</code> links it to its CAPA, so one CAPA can cover several events.</td></tr>
+<tr><td>NCR</td><td>One per Quality Event (unique index). 25 copied attributes removed. Adds investigation findings and conclusion, and lookups for proposed disposition and responsible department.</td></tr>
+<tr><td>MRB</td><td>Dispositions use the spec’s eight DispositionType values, each row with its own Quantity, so material can be split. Board decisions are Approval rows.</td></tr>
+<tr><td>CAPA</td><td>Root cause and escape point move to RootCause, with AnalysisMethod and IsConfirmed. The 5 Whys are RootCauseAnalysis rows. EffectivenessCriterion merges into EffectivenessCheck, which gains a status.</td></tr>
+<tr><td>Record numbers</td><td>No longer stored. Screens show them from the Id with <code>RecordNumber(prefix, date, Id)</code>, for example NCR-2026-00143. Actions get no number.</td></tr>
+<tr><td>Lookups</td><td>Added: five dispositions, the Escalation action type, Order and Is_Active on MRBStatus, and QualityEventTab, NCRTab, MRBReviewTab and CAPATab to drive the screen tabs. Deleted: ActionSource, ActionSection, InvestigationStepStatus, RiskClassification, MRBDispositionType.</td></tr>
+</tbody></table></div></div>
+
+<h2 id="screens">Screens</h2>
+<div class="card">
+<p>The Quality Event, NCR, MRB and CAPA screens are rebuilt to the <a class="inl" href="../../template.html">screen template</a>. Each record has one screen with a View mode and an Edit mode, instead of a detail page plus a separate edit form.</p>
+<ul>
+<li><strong>Layout:</strong> back link, then the record number with status, severity and a HOLD pill. Then header buttons, up to eight key fields, a status stepper, an alert when something needs attention, tabs, and a side column with Closure readiness and Related records.</li>
+<li><strong>Header buttons:</strong> one primary button for the next workflow step, then Edit and a few everyday actions, then More. Delete appears only in Draft.</li>
+<li><strong>Tabs:</strong> Overview first, then the record’s own tabs, then Activity and Attachments. The tab lookups drive them.</li>
+<li><strong>Status pills:</strong> grey for not started, blue for in progress, amber for waiting on someone, green for done, red for blocked. They show the status Label, not its Id.</li>
+<li><strong>Quality Event:</strong> an Impact tab with suspect, defective, on hold and customers exposed, and where the material is. Risk score is Severity × Probability × Detectability, with each factor 1–5.</li>
+<li><strong>NCR:</strong> traceability and the problem description are shown read-only from the Quality Event. Tabs for Containment, Investigation and Disposition.</li>
+<li><strong>MRB:</strong> a Disposition tab for dispositions and quantities, and an Approvals tab with Approve, Reject and Request Information.</li>
+<li><strong>CAPA:</strong> Root cause with the 5 Whys, Actions, and Effectiveness checks.</li>
+<li><strong>Actions:</strong> Mark Complete opens a popup that asks what was done and saves it as a comment. Each action has a Notes list.</li>
+</ul>
+</div>
+
+<h2 id="rules">Rules users will notice</h2>
+<p class="muted">Status is never typed or picked: it only changes through the workflow buttons, and each change writes an audit row. A button that can’t be used yet stays visible but disabled, with the reason as its tooltip.</p>
+<div class="card"><div class="dm-wrap"><table class="dm"><thead><tr><th>Record</th><th>Rule</th></tr></thead><tbody>
+<tr><td>Quality Event</td><td>Move to Verification only when every linked NCR, MRB, SCAR and CAPA is done.</td></tr>
+<tr><td>NCR</td><td>One per Quality Event. A new NCR creates its Quality Event first; Lot is required when the material has lots.</td></tr>
+<tr><td>NCR</td><td>Submit for Closure needs requirement and observed condition, all containment actions done, and a completed MRB if one is required. It also needs a recorded disposition, and a SCAR or CAPA if one is required.</td></tr>
+<tr><td>MRB</td><td>It moves to Disposition Approved by itself when the last approver approves. A rejection sends it back to Draft. Complete MRB needs disposition quantities to match the quantity on hold.</td></tr>
+<tr><td>CAPA</td><td>Action Plan needs a confirmed root cause. Closing needs every action verified and every effectiveness check Met. There is no manager exception yet.</td></tr>
+<tr><td>Action</td><td>Completing one needs a note. When evidence is required, it also needs at least one file.</td></tr>
+<tr><td>Any record</td><td>Reopening needs a reason, saved in the audit log. Closed records are read-only.</td></tr>
+</tbody></table></div>
+<p class="muted">The dashboard’s Released MRBs count is now MRBs in Disposition Approved or Completed. Send Reminder is hidden until the app sends notifications.</p></div>
+
+<h2 id="todo">Still to do</h2>
+<div class="card">
+<p>The four rebuilt screens are browser-tested and the unique index on NCR.QualityEventId is confirmed. Next is the SCAR rebuild, whose plan is approved.</p>
+<ul>
+<li><span class="ours">Done</span> Browser-test the Quality Event, NCR, MRB and CAPA screens and the Complete action popup</li>
+<li><span class="ours">Done</span> Confirm the unique index on NCR.QualityEventId is still in place after the last publish</li>
+<li><strong>Phase 6, SCAR:</strong> build the new screen first, then delete the old screens and attributes (SCARNumber, copied traceability, EvidenceId)</li>
+<li><strong>Phase 8, quality holds:</strong> delete HoldNumber, NCRId and MaterialId, and rename the status and release fields</li>
+<li><strong>Phase 9, master data:</strong> EventType.Active becomes a Boolean; Receipt and SerialNumber lose their copied links</li>
+<li><strong>Final check:</strong> run the demo scenario end to end</li>
+</ul>
+<h3>Decisions still open</h3>
+<ul>
+<li>Remove the root cause categories Fishbone, FiveWhys, CausalFactor and Process, now that the method is its own field</li>
+<li>Delete the inactive statuses ActionStatus Draft and NCRStatus Root Cause, CAPA Actions and Effectiveness</li>
+<li>Design the manager exception for closing a CAPA without a Met effectiveness check (BR-009)</li>
+<li>Decide whether to use the OutSystems 11 MCP server to make the remaining changes directly from Claude Code</li>
+</ul>
+</div>
+</main></body></html>
