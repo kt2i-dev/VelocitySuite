@@ -40,8 +40,7 @@
 
 <h3>NCR: Nonconformance Report</h3>
 <p>Formally documents material, product or process conditions that don’t meet requirements. Created directly or from a Quality Event.</p>
-<div class="flow"><b>Draft</b><i>→</i><b>Submitted</b><i>→</i><b>QA Triage</b><i>→</i><b>Containment</b><i>→</i><b>Investigation</b><i>→</i><b>Disposition</b><i>→</i><b>QA Approval</b><i>→</i><b>Closed</b></div><p class="muted">The <code>NCRStatus</code> values in the app’s database, less Root Cause, CAPA Actions and Effectiveness: finding and fixing the cause is the CAPA’s job, so an NCR closes once its material is dispositioned and its CAPA carries on. Investigation here means working out how much material is affected. The UI/UX spec has a shorter lifecycle: Draft → Open → Containment → Awaiting MRB → Disposition Approved → Closed.</p>
-<p class="muted">Containment goes to Awaiting MRB when MRB is required, or straight to Verification → Closed when it isn’t.</p>
+<div class="flow"><b>Draft</b><i>→</i><b>Submitted</b><i>→</i><b>Containment</b><i>→</i><b>Investigation</b><i>→</i><b>Disposition Approval</b><i>→</i><b>Verification</b><i>→</i><b>Closed</b></div><p class="muted">The <code>NCRStatus</code> values decided 12/07/2026 (story 895). Disposition Approval is approved (to Verification) or rejected (back to Investigation); Verification can be rejected back to Disposition Approval. Investigation here means working out how much material is affected; finding and fixing the cause is the CAPA’s job.</p>
 <ul>
 <li><strong>Risk classification:</strong> Low (limited quantity, no customer exposure, isolated cause), Medium (larger quantity, possible repeat, production impact, supplier involved), High (customer exposure, safety or regulatory concern, repeat problem, multiple lots, major disruption), Critical (safety-critical, reportable, significant customer exposure, recall potential). Thresholds are configurable.</li>
 <li><strong>Containment</strong> is tracked separately from corrective action: stop production, quarantine, hold, block shipment, 100% inspection, segregate, notify customer or supplier, inspect adjacent lots, WIP, finished goods or warehouse stock. Each action has an owner, due date, status, evidence and inspected / accepted / rejected quantities.</li>
@@ -54,7 +53,7 @@
 
 <h3>MRB: Material Review Board</h3>
 <p>Controlled review and disposition of nonconforming material. Required by risk, quantity, material value, customer exposure, an engineering decision, a user’s choice or a configurable rule.</p>
-<div class="flow"><b>Draft</b><i>→</i><b>Under Review</b><i>→</i><b>Disposition Approved</b><i>→</i><b>Completed</b></div>
+<div class="flow"><b>Draft</b><i>→</i><b>Under Review</b><i>→</i><b>Disposition Approval</b><i>→</i><b>Completed</b></div><p class="muted">Decided 12/07/2026 (story 906).</p>
 <p class="muted">The <code>MRBStatus</code> values in the app’s database. Requesting information and rejecting are an approver’s decision on the review, not statuses of the review.</p>
 <ul>
 <li><strong>Dispositions:</strong> Use As Is, Rework, Repair, Sort / 100% Inspect, Scrap, Return to Vendor, Deviation / Concession, Reclassify.</li>
@@ -65,18 +64,18 @@
 
 <h3>CAPA: Corrective and Preventive Action</h3>
 <p>Finds and fixes the root cause of a recurring or systemic problem, then checks the fix worked. Started from an NCR, Quality Event, complaint, audit, SCAR, trend or management review. One CAPA can cover several Quality Events.</p>
-<div class="flow"><b>Initiated</b><i>→</i><b>Containment</b><i>→</i><b>Investigation</b><i>→</i><b>Root Cause</b><i>→</i><b>Action Plan</b><i>→</i><b>Implementation</b><i>→</i><b>Effectiveness Verification</b><i>→</i><b>Quality Approval</b><i>→</i><b>Closed</b></div><p class="muted">The <code>CAPAStatus</code> values in the app’s database, which follow the functional spec.</p>
+<div class="flow"><b>Draft</b><i>→</i><b>Investigation</b><i>→</i><b>Root Cause Identified</b><i>→</i><b>Action Plan</b><i>→</i><b>Implementation</b><i>→</i><b>Effectiveness Review</b><i>→</i><b>Closed</b></div><p class="muted">The <code>CAPAStatus</code> values decided 12/07/2026, which follow the UI/UX spec, plus <b>Reopened</b>: Effectiveness Review → Reopened → Investigation when the fix wasn’t effective.</p>
 <ul>
 <li><strong>Recommended, not automatic:</strong> the app shows “CAPA Recommended” for a critical NCR, a repeat defect, multiple affected lots, a customer receiving bad product, significant business impact, or a previous fix that didn’t work. A Quality Engineer or Manager decides.</li>
 <li><strong>Root cause:</strong> 5 Whys (any number of whys, not exactly five) and a category: People, Machine, Method, Material, Measurement, Environment, Supplier, Design, Documentation, Training, System. Fishbone comes later, as a structured form first.</li>
 <li>Before Action Plan: investigation summary, confirmed root cause and escape point.</li>
-<li>Before Effectiveness Verification: every corrective action Verified.</li>
-<li>Before closing: the effectiveness status is Met (an authorized manager can document an exception). If Not Met, the CAPA is reopened and goes back to Investigation, keeping its history. Effectiveness statuses: Pending → Monitoring → Met or Not Met.</li>
+<li>Before Effectiveness Review: every corrective action Verified.</li>
+<li>Before closing: the effectiveness result is Effective. If Not Effective, the CAPA goes to Reopened and back to Investigation, keeping its history. Each effectiveness criterion is Pending → Monitoring → Met or Not Met; the overall result is Effective, Partially Effective or Not Effective.</li>
 </ul>
 
 <h3>SCAR: Supplier Corrective Action Request</h3>
 <p>Asks a supplier to find and fix the cause of a problem with their material. Started from an NCR, incoming inspection, a supplier lot issue, a complaint traced to a supplier, a supplier audit or repeat poor performance.</p>
-<div class="flow"><b>Draft</b><i>→</i><b>Issued</b><i>→</i><b>Supplier Acknowledged</b><i>→</i><b>Containment Submitted</b><i>→</i><b>Root Cause Submitted</b><i>→</i><b>Corrective Action Submitted</b><i>→</i><b>Manufacturer Review</b><i>→</i><b>Implementation</b><i>→</i><b>Effectiveness Verification</b><i>→</i><b>Closed</b></div><p class="muted">The <code>SCARStatus</code> values in the app’s database, which follow the functional spec.</p>
+<div class="flow"><b>Draft</b><i>→</i><b>Issued</b><i>→</i><b>Supplier Acknowledged</b><i>→</i><b>Supplier Response</b><i>→</i><b>Manufacturer Review</b><i>→</i><b>Implementation</b><i>→</i><b>Verification</b><i>→</i><b>Closed</b></div><p class="muted">The <code>SCARStatus</code> values decided 12/07/2026, which follow the UI/UX spec. Each 8D section has its own review status instead of moving the SCAR.</p>
 <ul>
 <li>The supplier answers in <strong>8D</strong> sections: D1 Team, D2 Problem, D3 Interim containment, D4 Root cause and escape point, D5 Corrective action, D6 Implementation, D7 Prevention, D8 Closure. Using all eight is configurable.</li>
 <li>The manufacturer can Accept, Reject or Request Clarification on each section; rejecting needs a comment and returns it to the supplier.</li>

@@ -225,6 +225,8 @@ textarea.mock-input{height:auto;min-height:72px;padding:8px 10px;resize:vertical
 /* View / Edit switch for the mockup */
 body:not(.is-edit) .edit-only{display:none}
 body.is-edit .view-only{display:none}
+body:not(.is-new) .new-only{display:none}
+body.is-new .not-new{display:none}
 [data-panel][hidden]{display:none}
 
 @media (max-width:860px){
