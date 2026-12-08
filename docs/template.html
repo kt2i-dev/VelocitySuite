@@ -36,7 +36,7 @@
 <tr><td>Header buttons</td><td>Next step (primary), Edit, two more, More</td><td>Edit: Cancel · Save. New: Cancel · Save Draft · Submit. No Delete on the record (Drafts are deleted from the list by a System Administrator). Workflow buttons are hidden, not disabled.</td></tr>
 <tr><td>Fields</td><td>Text: <code>app-label</code> and <code>app-value</code>. Yes/no fields read “Yes” or “No”.</td><td>The same cards and grids, with inputs in place of the values. Required fields get a red star.</td></tr>
 <tr><td>System fields</td><td>Text</td><td>Still text: record number, status, created by and date, quantities that come from other records.</td></tr>
-<tr><td>Tabs</td><td>All available</td><td>Switches to Overview, which holds the editable fields.</td></tr>
+<tr><td>Tabs</td><td>All available</td><td>Opens on Overview, and every tab stays available. Tabs whose fields belong to the record (CAPA Root Cause and Effectiveness, NCR Containment, Investigation and Disposition) switch to inputs too. Tabs of child rows (Actions, Approvals, Activity) don’t change: their rows have their own popups, which only show in View.</td></tr>
 <tr><td>Side column</td><td colspan="2">Unchanged.</td></tr>
 </tbody></table>
 <p class="muted">Status never changes in Edit mode: it only moves through the workflow buttons.</p>
@@ -58,7 +58,7 @@
 <li><strong>One screen</strong> with an <code>IsEditMode</code> local variable (default False) and a local copy of the record for editing.</li>
 <li>Each field is an <code>If</code> on <code>IsEditMode</code>: an Expression with <code>app-value</code>, or the input. The label and container (<code>app-field app-field-stack</code>) sit outside the If, so nothing moves when the mode changes.</li>
 <li>The header has two button groups, each in an If: the View buttons and the Edit buttons.</li>
-<li><strong>Edit</strong> copies the record into the local variable and sets <code>IsEditMode</code>. <strong>Cancel</strong> discards the copy. <strong>Save</strong> runs the form’s validation, then the save server action, then returns to View and refreshes the record.</li>
+<li><strong>Edit</strong> copies the record into the local variable and sets <code>IsEditMode</code>. One <code>IsEditMode</code> and one copy cover every tab: there is no per-tab Edit or Save. <strong>Cancel</strong> discards the copy on every tab. <strong>Save</strong> runs the form’s validation, then the save server action, then returns to View and refreshes the record.</li>
 <li>An optional <code>Edit</code> input parameter opens the screen straight into Edit mode (for “New” or a link from a list).</li>
 <li>No edit form below the details and no second copy of the details below the form: the mode switches the same cards.</li>
 </ul></div>
