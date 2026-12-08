@@ -18,7 +18,8 @@
 <li><strong>In place:</strong> the <code>app-*</code> classes and <code>--app-*</code> tokens; buttons on plain OutSystems UI <code>btn</code> / <code>btn btn-primary</code> (79 buttons on 8 screens, no custom button classes); the guide comment at the top of the stylesheet; 143 dead rules removed.</li>
 <li><strong>Only the NCR detail and edit screens fully follow the pattern.</strong> They have no screen-specific style families left. Every other screen still uses its old per-screen classes, including MRB, CAPA and the NCR list.</li>
 <li><strong>Stylesheet cleaned up 12/08/2026</strong> (revision 1010): one Theme Editor header instead of four, 108 unused classes removed (the <code>ncre-</code>, <code>inv-</code>, <code>kpi-</code>, <code>ca-</code> and <code>Workflow*</code> families among them), one definition per <code>app-*</code> class, and all <code>--app-*</code> tokens in one <code>:root</code> block. It went from 782 to about 490 lines and from 51 <code>!important</code>s to 27.</li>
-<li>The stylesheet still has the <code>:has()</code> page-frame overrides, some <code>!important</code> rules and literal colors in <code>app-*</code> classes, and two screens (QualityEvents, LotTrace) still carry CSS of their own. The remaining work, in order: the page frame, quick fixes on the rebuilt screens, moving the QualityEvents and LotTrace CSS out, tokens for the remaining literal colors, then the legacy screens as each is migrated.</li>
+<li><strong>Page frame from tokens 12/08/2026</strong> (revision 1012): every screen is full width with a 24px gutter, set by <code>--app-page-max-width</code> and <code>--app-page-gutter</code> in the theme. The <code>:has()</code> overrides and the 1280px cap are gone. List screens went from 40px to 24px gutters, and detail screens now start their content 24px below the header, the same as lists.</li>
+<li>The stylesheet still has some <code>!important</code> rules and literal colors in <code>app-*</code> classes, and two screens (QualityEvents, LotTrace) still carry CSS of their own. The remaining work, in order: quick fixes on the rebuilt screens, moving the QualityEvents and LotTrace CSS out, tokens for the remaining literal colors, then the legacy screens as each is migrated.</li>
 </ul>
 </div>
 
@@ -107,7 +108,6 @@
 <li><code>.app-form-footer .btn</code> still overrides the button size in form footers. Whether it stays is undecided.</li>
 <li>Some <code>!important</code> rules and the legacy families above are still in the stylesheet.</li>
 <li><strong>Inter isn’t loaded.</strong> The app has no Inter font files, so <code>--app-font</code> falls back to Segoe UI, Roboto or Arial. Adding Inter as app resources with <code>@font-face</code> is still to do.</li>
-<li><strong>Page width</strong> still comes from the theme grid (max 1280px) and <code>:has(.app-page-wide)</code> overrides. <code>--app-page-max-width</code> and <code>--app-page-gutter</code> aren’t in the stylesheet yet.</li>
 </ul>
 <p class="muted">Until a gap has a shared class, ask rather than writing a screen rule.</p>
 </div>
