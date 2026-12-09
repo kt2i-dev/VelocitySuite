@@ -16,6 +16,11 @@ Inputs
   --graph     every page of context_graph for the app, in page order, as saved
               (a JSON array of {type, text} blocks). Optional: without it the
               lookup-record, screen-variable and styling checks are skipped.
+  --theme     the theme stylesheet: either a saved context_themes result for the
+              app (full_fields true) or a .css file. Optional: without it the
+              theme checks (TH-*) are skipped. Prefer the context_themes copy:
+              it keeps the comments. The CSS the app serves is minified, so
+              comment-based checks treat every !important as undocumented.
   --spec      the data model spec (default ai-mentor/quality-app-requirements.md).
   --config    expectations and known differences (default ai-mentor/audit-config.json).
 
@@ -218,7 +223,275 @@ CHECKS = collections.OrderedDict([
     ("ST-2", "No inline styles"),
     ("ST-3", "Class names come from the shared families only"),
     ("ST-4", "Buttons use btn or btn btn-primary"),
+    ("TH-1", "One Theme Editor header in the theme stylesheet"),
+    ("TH-2", "No @import, external URLs or data URIs in the theme"),
+    ("TH-3", "No literal colours outside the :root token blocks"),
+    ("TH-4", "Page frame comes from --app-page-max-width and --app-page-gutter, with no :has() overrides"),
+    ("TH-5", "One definition per selector"),
+    ("TH-6", "!important only on documented or agreed OutSystems UI overrides"),
+    ("TH-7", "Theme classes are app-* or OutSystems UI classes"),
+    ("TH-8", "Every --app-* token used is defined"),
+    ("TH-9", "app-* classes used on screens are defined; defined ones are used"),
 ])
+
+
+# ---------------------------------------------------------------- theme
+
+
+THEME_EDITOR_SIGNATURE = "--background-dark-theme-hover"   # once per generated Theme Editor block
+COLOUR_LITERAL = re.compile(r"#[0-9a-fA-F]{3,8}\b|\b(?:rgba?|hsla?)\(\s*[\d.]")
+FRAME_SELECTOR = re.compile(r"\.main-content(?![\w-])|ThemeGrid_Container|\.main(?![\w-])|\.content(?![\w-])|\.hero(?:-content)?(?![\w-])")
+FRAME_PROPS = re.compile(r"^(?:max-|min-)?width$|^padding|^margin")
+
+
+def load_theme(path, cfg):
+    """The theme stylesheet text, from a context_themes result or a .css file."""
+    text = Path(path).read_text(encoding="utf-8-sig")
+    if not text.lstrip().startswith("{"):
+        return text
+    rows = json.loads(text).get("data", [])
+    name = cfg.get("theme_name")
+    for row in rows:
+        if (name and row.get("name") == name) or (not name and row.get("name") != "EmailTheme"):
+            css = (row.get("additionalData") or {}).get("styleSheet")
+            if isinstance(css, dict):
+                sys.exit(f"{path}: the stylesheet is truncated; fetch context_themes again with full_fields true.")
+            return css or ""
+    sys.exit(f"{path}: no theme named {name or '(app theme)'} in this context_themes result.")
+
+
+def parse_css(text):
+    """Rules as dicts: selectors, declarations, @-context and the comment just before each rule."""
+    rules, at_rules, stack = [], [], []
+    i, n, buf, last_comment = 0, len(text), "", ""
+    while i < n:
+        if text.startswith("/*", i):
+            j = text.find("*/", i + 2)
+            j = n if j < 0 else j + 2
+            last_comment = text[i:j]
+            i = j
+            continue
+        ch = text[i]
+        if ch in "\"'":                       # quoted strings may hold braces
+            j = i + 1
+            while j < n and text[j] != ch:
+                j += 2 if text[j] == "\\" else 1
+            buf += text[i:j + 1]
+            i = j + 1
+            continue
+        if ch == "{":
+            head = buf.strip()
+            buf = ""
+            if head.startswith("@") and not head.startswith(("@font-face", "@page")):
+                stack.append(head)
+                i += 1
+                continue
+            # a declaration block: read to its matching close, keeping inner comments
+            depth, j, body = 1, i + 1, ""
+            while j < n and depth:
+                if text.startswith("/*", j):
+                    k = text.find("*/", j + 2)
+                    k = n if k < 0 else k + 2
+                    body += text[j:k]
+                    j = k
+                    continue
+                if text[j] == "{":
+                    depth += 1
+                elif text[j] == "}":
+                    depth -= 1
+                    if not depth:
+                        break
+                body += text[j]
+                j += 1
+            inner_comments = " ".join(re.findall(r"/\*.*?\*/", body, re.S))
+            body = re.sub(r"/\*.*?\*/", "", body, flags=re.S)
+            decls = []
+            for d in body.split(";"):
+                if ":" in d:
+                    prop, val = d.split(":", 1)
+                    decls.append((prop.strip(), val.strip(), "!important" in val))
+            rules.append({
+                "selectors": [re.sub(r"\s+", " ", s).strip() for s in split_selectors(head)],
+                "head": re.sub(r"\s+", " ", head),
+                "decls": decls,
+                "context": " / ".join(stack),
+                "comment": last_comment + " " + inner_comments,
+            })
+            last_comment = ""
+            i = j + 1
+            continue
+        if ch == "}":
+            if stack:
+                stack.pop()
+            buf = ""
+            i += 1
+            continue
+        if ch == ";" and buf.strip().startswith("@"):
+            at_rules.append(buf.strip())
+            buf = ""
+            i += 1
+            continue
+        buf += ch
+        i += 1
+    return rules, at_rules
+
+
+def split_selectors(head):
+    """Split a selector list on top-level commas (not inside () or [])."""
+    out, depth, cur = [], 0, ""
+    for ch in head:
+        if ch in "([":
+            depth += 1
+        elif ch in ")]":
+            depth -= 1
+        if ch == "," and depth == 0:
+            out.append(cur)
+            cur = ""
+        else:
+            cur += ch
+    out.append(cur)
+    return [s for s in out if s.strip()]
+
+
+def selector_classes(sel):
+    """Class names in a selector, ignoring attribute selectors and strings."""
+    sel = re.sub(r"\[[^\]]*\]", "", sel)
+    sel = re.sub(r"(['\"]).*?\1", "", sel)
+    return re.findall(r"\.(-?[A-Za-z_][\w-]*)", sel)
+
+
+def theme_checks(rep, css, cfg, g=None, xre=None):
+    rules, at_rules = parse_css(css)
+    plain = re.sub(r"/\*.*?\*/", "", css, flags=re.S)
+
+    # TH-1 header
+    headers = css.count(THEME_EDITOR_SIGNATURE)
+    if headers == 1:
+        rep.ok("TH-1", "One Theme Editor header.")
+    elif headers == 0:
+        rep.fail("TH-1", "TH-1:header:missing", "No Theme Editor header (expected the generated :root block with the brand colours).")
+    else:
+        rep.fail("TH-1", "TH-1:header:duplicate", f"The Theme Editor header appears {headers} times. ODC re-adds it on save: upload stylesheets without it.")
+
+    # TH-2 imports and URLs
+    bad = 0
+    for a in at_rules:
+        if a.lower().startswith("@import"):
+            rep.fail("TH-2", "TH-2:@import", f"{a[:90]}: @import is ignored after other rules and loads from outside the app."); bad += 1
+    for r in rules:
+        for prop, val, _ in r["decls"]:
+            for u in re.findall(r"url\(\s*['\"]?([^'\")]+)", val):
+                if u.startswith(("http:", "https:", "//", "data:")):
+                    rep.fail("TH-2", f"TH-2:{r['head'][:60]}:url", f"{r['head'][:70]} uses {u[:50]}: add it as an app resource instead."); bad += 1
+    if not bad:
+        rep.ok("TH-2", "None.")
+
+    # TH-3 literal colours outside :root
+    bad = collections.Counter()
+    for r in rules:
+        if r["head"].strip() == ":root":
+            continue
+        for prop, val, _ in r["decls"]:
+            for m in COLOUR_LITERAL.findall(val):
+                bad[r["head"][:70]] += 1
+    for head, k in sorted(bad.items()):
+        rep.fail("TH-3", f"TH-3:{head}:colour", f"{head} has {k} literal colour{'s' if k > 1 else ''}: use an --app-* token.")
+    if not bad:
+        rep.ok("TH-3", "Every colour outside :root comes from a token.")
+
+    # TH-4 page frame
+    bad = 0
+    for tok in ("--app-page-max-width", "--app-page-gutter"):
+        if not re.search(re.escape(tok) + r"\s*:", plain):
+            rep.fail("TH-4", f"TH-4:{tok}:missing", f"Token {tok} is not defined."); bad += 1
+    frame = [r for r in rules if any("main-content" in s and "ThemeGrid_Container" in s for s in r["selectors"]) and ":has(" not in r["head"]]
+    if not any("var(--app-page-max-width)" in v and p == "max-width" for r in frame for p, v, _ in r["decls"]):
+        rep.fail("TH-4", "TH-4:frame:max-width", "No .main-content.ThemeGrid_Container rule takes max-width from var(--app-page-max-width)."); bad += 1
+    for r in rules:
+        if not any(FRAME_PROPS.search(p) for p, _, _ in r["decls"]):
+            continue
+        for s in r["selectors"]:
+            if ":has(" in s and FRAME_SELECTOR.search(s):
+                rep.fail("TH-4", f"TH-4:{s[:60]}:has", f"{s[:80]} sets the page frame with :has(): use the page-frame tokens."); bad += 1
+    if not bad:
+        rep.ok("TH-4", "Frame from tokens; no :has() frame overrides.")
+
+    # TH-5 one definition per selector (per @-context); :root may appear twice (Theme Editor + tokens)
+    seen = collections.Counter((r["context"], s) for r in rules for s in r["selectors"])
+    bad = 0
+    for (ctx, s), k in sorted(seen.items()):
+        if k > 1 and not (s == ":root" and k <= 2):
+            where = f" in {ctx}" if ctx else ""
+            rep.fail("TH-5", f"TH-5:{s[:60]}:duplicate", f"{s[:80]} is defined {k} times{where}: merge into one rule."); bad += 1
+    if not bad:
+        rep.ok("TH-5", "Every selector is defined once.")
+
+    # TH-6 !important
+    allowed = cfg.get("theme_important_allowed", {})
+    bad = 0
+    for r in rules:
+        k = sum(1 for _, _, imp in r["decls"] if imp)
+        if not k:
+            continue
+        documented = re.search(r"overrid|OutSystems UI|beats", r["comment"], re.I)
+        head = r["head"][:80]
+        if documented:
+            continue
+        why = allowed.get(r["head"]) or next((w for s, w in allowed.items() if s in r["selectors"]), None)
+        if why:
+            rep.rows.append(("TH-6", f"TH-6:{head}:important", f"ACCEPTED ({why})", f"{head} has {k} !important."))
+        else:
+            rep.fail("TH-6", f"TH-6:{head}:important", f"{head} has {k} !important with no comment saying what it overrides."); bad += 1
+    if not bad:
+        rep.ok("TH-6", "Every new !important is documented.")
+
+    # TH-7 class families defined in the theme
+    osui = [re.compile(p) for p in cfg.get("theme_osui_class_patterns", [])]
+    defined = collections.Counter(c for r in rules for s in r["selectors"] for c in selector_classes(s))
+    bad = 0
+    for c in sorted(defined):
+        if c.startswith("app-") or any(p.fullmatch(c) for p in osui):
+            continue
+        rep.fail("TH-7", f"TH-7:{c}:family", f".{c} is defined in the theme but is neither app-* nor an OutSystems UI class."); bad += 1
+    if not bad:
+        rep.ok("TH-7", "Only app-* and OutSystems UI classes.")
+
+    # TH-8 tokens
+    tokens_defined = set(re.findall(r"(--app-[\w-]+)\s*:", plain))
+    used = collections.Counter(re.findall(r"var\(\s*(--app-[\w-]+)", plain))
+    bad = 0
+    for t in sorted(set(used) - tokens_defined):
+        rep.fail("TH-8", f"TH-8:{t}:undefined", f"{t} is used {used[t]} time(s) but never defined."); bad += 1
+    if not bad:
+        rep.ok("TH-8", f"All {len(used)} --app-* tokens used are defined.")
+
+    # TH-9 classes on screens vs classes in the theme (needs the graph)
+    if g is None:
+        rep.skip("TH-9", "Needs --graph.")
+        return
+    app_defined = {c for c in defined if c.startswith("app-")}
+    osui_app = [re.compile(p) for p in cfg.get("theme_osui_class_patterns", []) if p.startswith("app-")]
+    used_on = collections.defaultdict(set)
+    for s, t, a in zip(xre["edgeSrc"], xre["edgeDst"], xre["edgeAttr"]):
+        et = a.get("_type")
+        if et in ("Style", "StyleClasses") or (et == "ExtendedProperties" and g.n[t].get("Property") == "class"):
+            own = g.owner(s)
+            for txt in g.texts_under(t):
+                for c in txt.split():
+                    if c.startswith("app-"):
+                        used_on[c].add(own["Name"] if own else "(layout)")
+    bad = 0
+    for c in sorted(used_on):
+        if c.endswith("-") or c in app_defined or any(p.fullmatch(c) for p in osui_app):
+            continue      # "app-pill-" + Color is built in an expression
+        rep.fail("TH-9", f"TH-9:{c}:undefined", f".{c} is used on {', '.join(sorted(used_on[c])[:4])} but not defined in the theme."); bad += 1
+    prefixes = {c for c in used_on if c.endswith("-")}
+    for c in sorted(app_defined - set(used_on)):
+        if any(c.startswith(p) for p in prefixes):
+            continue
+        rep.review("TH-9", f"TH-9:{c}:unused", f".{c} is defined in the theme but no screen or block uses it."); bad += 1
+    if not bad:
+        rep.ok("TH-9", "Every app-* class used is defined, and every one defined is used.")
 
 
 def run(args):
@@ -509,6 +782,13 @@ def run(args):
         for c in ("ST-1", "ST-2", "ST-3", "ST-4"):
             rep.skip(c, "Needs --graph.")
 
+    # TH-1 .. TH-9 theme stylesheet
+    if getattr(args, "theme", None):
+        theme_checks(rep, load_theme(args.theme, cfg), cfg, g, xre)
+    else:
+        for c in [c for c in CHECKS if c.startswith("TH-")]:
+            rep.skip(c, "Needs --theme.")
+
     return rep, header
 
 
@@ -545,6 +825,7 @@ def main():
     ap.add_argument("--entities", required=True)
     ap.add_argument("--screens", required=True)
     ap.add_argument("--graph", nargs="*")
+    ap.add_argument("--theme", help="context_themes result (full_fields) or a .css file of the app theme.")
     ap.add_argument("--spec", default=str(ROOT / "ai-mentor/quality-app-requirements.md"))
     ap.add_argument("--config", default=str(ROOT / "ai-mentor/audit-config.json"))
     ap.add_argument("--revision", help="Revision number, if no graph header gives it.")
