@@ -22,7 +22,8 @@
 <li><strong>List and record screens consistent 12/08/2026</strong> (revision 1014): NCRs, CAPAs, SCARs and MRB Reviews have no inline styles or undefined classes left, their row actions are icon links, and the CAPA list’s KPI tiles match the NCR list’s. CAPA detail shows read-only fields as label and value like the other records.</li>
 <li><strong>No screen CSS left 12/08/2026</strong> (revision 1018): Quality Events moved from its own <code>qe2-</code> stylesheet to the shared classes and now looks like the NCR list; its status pill takes its color from the status lookup. The Lot Trace genealogy map uses the shared <code>app-genealogy-*</code> classes and color tokens. Every class now lives in the theme stylesheet.</li>
 <li><strong>Colors only from tokens 12/08/2026</strong> (revision 1019): no <code>app-*</code> class uses a literal color any more. The app gained tokens for secondary and label text, subtle and strong borders, the table header, the light status shades (<code>--app-success-light</code>, <code>--app-warning-light</code>, <code>--app-danger-light</code> and their <code>-surface</code>, <code>-border</code> and <code>-text</code>), <code>--app-neutral</code> and <code>--app-neutral-light</code>, and an accent palette for KPI edges (<code>--app-orange</code>, <code>--app-purple</code>, <code>--app-teal</code>, <code>--app-green</code>). The full list is in the guide comment at the top of the stylesheet.</li>
-<li>The stylesheet still has a few <code>!important</code> rules, each overriding an OutSystems UI default. The remaining work is the legacy screens, migrated one at a time.</li>
+<li><strong>Legacy screens migrated 12/09/2026</strong> (revisions 1021–1023): the admin lists and their popups (Customers, Products, Materials, Work Orders and the rest), the Supplier, Production Operation, Lot edit and Action detail/edit screens, the header logo, footer and sign-in screens all use the shared classes with no inline styles. List screens look like the NCR list; popups use a two-column field grid with Delete on the left and Cancel/Save on the right.</li>
+<li>Still to migrate, as their Sprint 3 stories land: Dashboard, Lot detail, Lot Trace, My Work, MRB Reviews, Quality Events and SCARs. The stylesheet keeps a few <code>!important</code> rules, each overriding an OutSystems UI default.</li>
 </ul>
 </div>
 
@@ -111,7 +112,7 @@
 <ul>
 <li><strong>Multi-line text areas</strong> have no shared class yet.</li>
 <li><code>.app-form-footer .btn</code> still overrides the button size in form footers. Whether it stays is undecided.</li>
-<li>Some <code>!important</code> rules and the legacy families above are still in the stylesheet.</li>
+<li>The skipped screens above still use OutSystems UI utility classes and, on Dashboard and Lot detail, inline styles.</li>
 <li><strong>Inter isn’t loaded.</strong> The app has no Inter font files, so <code>--app-font</code> falls back to Segoe UI, Roboto or Arial. Adding Inter as app resources with <code>@font-face</code> is still to do.</li>
 </ul>
 <p class="muted">Until a gap has a shared class, ask rather than writing a screen rule.</p>
