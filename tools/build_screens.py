@@ -84,9 +84,9 @@ def num(text):
 # ---------- shell: LayoutSideMenu stand-in ----------
 MENU = [
     ("house", "Home", "home.html"), ("warning", "Quality Events", "qe-list.html"), ("file-x", "NCRs", "ncr-list.html"),
-    ("users-three", "MRB", "mrb-list.html"), ("shield-check", "CAPA", "capa-list.html"), ("arrows-clockwise", "SCAR", None),
-    ("tree-structure", "Lot Trace", None), ("list-checks", "My Actions", None),
-    ("-", "Insights", None), ("chart-bar", "Reports", None), ("gear", "Administration", None),
+    ("users-three", "MRB", "mrb-list.html"), ("shield-check", "CAPA", "capa-list.html"), ("arrows-clockwise", "SCAR", "scar-list.html"),
+    ("tree-structure", "Lot Trace", "lot-trace.html"), ("list-checks", "My Actions", "my-actions.html"),
+    ("-", "Insights", None), ("chart-bar", "Reports", None), ("gear", "Administration", "admin.html"),
 ]
 
 TOGGLE = ('<span class="mock-toggle" role="group" aria-label="Mode"><button data-mode="view" class="on">View</button>'
@@ -215,7 +215,7 @@ def related(rows):
     out = []
     for rec, kind, st in rows:
         badge = status(st) if st in VARIANT else st
-        out.append(f'<div class="app-list-row"><span style="flex:1">{link(rec)}<br><span class="app-label">{kind}</span></span>{badge}</div>')
+        out.append(f'<div class="app-list-row"><span style="flex:1">{link(rec, "scar-workspace.html" if rec == "SCAR-2026-00024" else "#")}<br><span class="app-label">{kind}</span></span>{badge}</div>')
     return card("Related records", '<div class="app-list-stack">' + "".join(out) + "</div>")
 
 
@@ -846,7 +846,7 @@ def capa_workspace():
         rules=[(True, "Quality Event picked (required)"), (True, "Title and problem statement"), (False, "Category, priority and department"),
                (False, "Owner and target completion date")],
         key_fields=[("Quality Event", link("QE-2026-00187", "qe-workspace.html")), ("NCR", link("NCR-2026-00143", "ncr-workspace.html")),
-                    ("SCAR", link("SCAR-2026-00024")), ("Supplier", "ABC Precision Components"), ("Owner", "Maria Lopez"),
+                    ("SCAR", link("SCAR-2026-00024", "scar-workspace.html")), ("Supplier", "ABC Precision Components"), ("Owner", "Maria Lopez"),
                     ("Opened", num("09/02/2026")), ("Target completion", num("10/30/2026")), ("Source", "NCR")],
         lifecycle=CAPA_STATUSES, current=4, alert="",
         tabs=[("overview", "Overview", "", overview), ("root", "Root cause", "", root), ("actions", "Actions", "4", actions_html),
@@ -862,7 +862,7 @@ def capa_workspace():
 MODULES = [("warning", "Quality Events", "Record an issue in about a minute and follow it to closure.", "12 open", "qe-list.html"),
            ("file-x", "NCR &amp; MRB", "Document nonconformances, contain them and decide the disposition.", "14 NCRs · 3 MRBs", "ncr-list.html"),
            ("shield-check", "CAPA &amp; SCAR", "Find root causes, fix them with suppliers and check the fix worked.", "6 CAPAs · 4 SCARs", "capa-list.html"),
-           ("tree-structure", "Lot Trace", "See where a lot came from, where it went and who received it.", "2 lots on hold", "#")]
+           ("tree-structure", "Lot Trace", "See where a lot came from, where it went and who received it.", "2 lots on hold", "lot-trace.html")]
 
 
 def module_cards():
@@ -875,7 +875,7 @@ def home():
     counts = [("Open events", "12"), ("Contained", "4"), ("Awaiting approval", "3"), ("Overdue actions", "2")]
     count_html = "".join(f'<div class="app-kpi"><span class="app-kpi-label">{l}</span><span class="app-kpi-value app-num">{v}</span></div>' for l, v in counts)
     mine = [("Approve", link("MRB-2026-00084"), "Disposition for CS22-4410 castings", "Today", "Pending"),
-            ("Review", link("SCAR-2026-00024"), "8D response from ABC Precision Components", "09/18/2026", "Manufacturer Review"),
+            ("Review", link("SCAR-2026-00024", "scar-workspace.html"), "8D response from ABC Precision Components", "09/18/2026", "Manufacturer Review"),
             ("Verify", link("CAPA-2026-00031", "capa-workspace.html"), "Raise final inspection sampling to 1 in 10", "09/16/2026", "Completed"),
             ("Follow up", link("MRB-2026-00081", "mrb-workspace.html"), "Return 25 rejected units to supplier", "09/12/2026", "Overdue")]
     mine_html = card("My work", table(["", "Record", "What", "Due", "Status"],
