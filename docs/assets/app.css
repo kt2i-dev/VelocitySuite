@@ -178,6 +178,22 @@ a.app-card:hover{border-color:var(--app-accent)}
   .app-page,.app-page-wide{padding:16px}
 }
 
+/* PROPOSED: Lot Trace genealogy view. Columns of nodes joined by lines, left to right. Colors from tokens only. */
+.app-trace{display:flex;gap:26px;overflow-x:auto;padding:4px 4px 10px}
+.app-trace-col{position:relative;display:flex;flex-direction:column;justify-content:center;gap:12px;flex:0 0 152px}
+.app-trace-col+.app-trace-col>.app-trace-node::before{content:"";position:absolute;left:-26px;top:50%;width:26px;border-top:2px solid var(--app-border)}
+.app-trace-col-split>.app-trace-node::before{left:-13px!important;width:13px!important}
+.app-trace-col-split::before{content:"";position:absolute;left:-13px;top:46px;bottom:46px;border-left:2px solid var(--app-border)}
+.app-trace-col-split::after{content:"";position:absolute;left:-26px;top:50%;width:13px;border-top:2px solid var(--app-border)}
+.app-trace-node{position:relative;display:flex;flex-direction:column;align-items:flex-start;gap:3px;padding:10px 12px;border:1px solid var(--app-border);border-left-width:4px;border-radius:var(--app-radius-s);background:var(--app-surface);color:var(--app-text);font:inherit;text-align:left;cursor:pointer}
+.app-trace-node:hover{border-color:var(--app-accent)}
+.app-trace-node-selected{border-color:var(--app-accent);box-shadow:0 0 0 2px var(--app-accent-light)}
+.app-trace-node-hold{border-left-color:var(--app-danger)}
+.app-trace-node-exposed{border-left-color:var(--app-warning)}
+.app-trace-node-clear{border-left-color:var(--app-success)}
+.app-trace-node-gap{visibility:hidden}
+.app-trace-legend{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+
 /* ==========================================================================
    mock-*: stand-ins for OutSystems UI widgets and the mockup frame
    ========================================================================== */
@@ -227,7 +243,7 @@ body:not(.is-edit) .edit-only{display:none}
 body.is-edit .view-only{display:none}
 body:not(.is-new) .new-only{display:none}
 body.is-new .not-new{display:none}
-[data-panel][hidden]{display:none}
+[data-panel][hidden],[data-detail][hidden],[data-answer][hidden],[data-state-panel][hidden],.app-stack[hidden]{display:none}
 
 @media (max-width:860px){
   .mock-menu{display:none}

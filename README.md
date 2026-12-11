@@ -39,11 +39,14 @@ branch → main / docs**). No build step and no workflow.
 | `docs/assets/app.css`, `docs/assets/icons.svg` | The app stylesheet (app-* classes and tokens) and Phosphor-named icons the screen mockups use |
 | `tools/build_buttons.py` | Builds the Button standard page. Edit the button list there and rerun it |
 | `tools/build_screens.py` | Builds the screen mockups in `quality-event-capa/` (sign-in, home, Quality Event, NCR list and workspace, MRB, CAPA). Edit there and rerun it |
+| `tools/build_screens_more.py` | Builds the rest of the screens in `quality-event-capa/` (Create / Edit Quality Event, Lot Trace, SCAR list and workspace, Supplier Portal, My Actions, Administration, Quality Assistant, Quality agents) and links them into the screens above. It reuses `build_screens.py` and writes only its own files. Edit there and rerun it |
 | `tools/build_icons.py` | Builds `docs/assets/icons.svg` from the button icons plus the menu and status icons |
 | `tools/build_data_model_proposal.py` | Builds the data model proposal page (`data-model-proposal.html`), a simplified version of the model. Edit it there and rerun it |
 | `tools/build_data_model.py` | Builds the Quality Event & CAPA data model page. Edit the entity list there and rerun it, rather than editing `data-model.html` |
 
 ## Coming soon
+
+The Quality Event & CAPA solution has no tiles left in this state. The other four sectors' solutions still do.
 
 A page without enough detail yet is a disabled tile (`<div class="tile disabled" aria-disabled="true">`
 with a `<span class="soon">Coming soon</span>` badge) rather than a link. When its page is built, turn
