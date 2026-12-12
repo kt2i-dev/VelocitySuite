@@ -427,7 +427,9 @@ def theme_checks(rep, css, cfg, g=None, xre=None):
         rep.ok("TH-5", "Every selector is defined once.")
 
     # TH-6 !important
-    allowed = cfg.get("theme_important_allowed", {})
+    # Minified CSS drops the spaces around , > + ~, so compare selectors without them.
+    squash = lambda s: re.sub(r"\s*([>+~,])\s*", r"\1", re.sub(r"\s+", " ", s)).strip()
+    allowed = {squash(s): w for s, w in cfg.get("theme_important_allowed", {}).items()}
     bad = 0
     for r in rules:
         k = sum(1 for _, _, imp in r["decls"] if imp)
@@ -437,7 +439,8 @@ def theme_checks(rep, css, cfg, g=None, xre=None):
         head = r["head"][:80]
         if documented:
             continue
-        why = allowed.get(r["head"]) or next((w for s, w in allowed.items() if s in r["selectors"]), None)
+        sels = {squash(s) for s in r["selectors"]}
+        why = allowed.get(squash(r["head"])) or next((w for s, w in allowed.items() if s in sels), None)
         if why:
             rep.rows.append(("TH-6", f"TH-6:{head}:important", f"ACCEPTED ({why})", f"{head} has {k} !important."))
         else:
