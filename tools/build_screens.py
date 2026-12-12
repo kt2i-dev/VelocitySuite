@@ -85,7 +85,7 @@ def num(text):
 MENU = [
     ("house", "Home", "home.html"), ("warning", "Quality Events", "qe-list.html"), ("file-x", "NCRs", "ncr-list.html"),
     ("users-three", "MRB", "mrb-list.html"), ("shield-check", "CAPA", "capa-list.html"), ("arrows-clockwise", "SCAR", "scar-list.html"),
-    ("tree-structure", "Lot Trace", "lot-trace.html"), ("list-checks", "My Actions", "my-actions.html"),
+    ("tree-structure", "Lot Trace", "lot-trace.html"), ("list-checks", "My Work", "my-actions.html"),
     ("-", "Insights", None), ("chart-bar", "Reports", None), ("gear", "Administration", "admin.html"),
 ]
 
@@ -879,7 +879,7 @@ def home():
             ("Verify", link("CAPA-2026-00031", "capa-workspace.html"), "Raise final inspection sampling to 1 in 10", "09/16/2026", "Completed"),
             ("Follow up", link("MRB-2026-00081", "mrb-workspace.html"), "Return 25 rejected units to supplier", "09/12/2026", "Overdue")]
     mine_html = card("My work", table(["", "Record", "What", "Due", "Status"],
-                     [(f"<strong>{v}</strong>", r, w, num(d), status(s)) for v, r, w, d, s in mine]), card_btn("All my actions", "list-checks"))
+                     [(f"<strong>{v}</strong>", r, w, num(d), status(s)) for v, r, w, d, s in mine]), card_btn("All my work", "list-checks"))
     recent = [("QE-2026-00192", "Cracked bracket weld on Line 3", "Submitted", "Medium", "Kevin Jones", "09/15/2026"),
               ("QE-2026-00191", "Customer complaint: loose fasteners", "Under Review", "High", "Maria Lopez", "09/14/2026"),
               ("QE-2026-00190", "Resin moisture above limit", "Contained", "Medium", "David Kim", "09/12/2026"),

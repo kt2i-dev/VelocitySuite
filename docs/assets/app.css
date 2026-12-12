@@ -157,6 +157,12 @@ svg.i{width:18px;height:18px;flex:none;vertical-align:middle}
 .app-dropzone{display:flex;align-items:center;justify-content:center;gap:8px;padding:16px;border:1.5px dashed var(--app-border);border-radius:var(--app-radius-s);color:var(--app-text-muted);font-size:13px}
 .app-upload-row{display:flex;align-items:center;gap:10px}
 
+/* ---------- Worklist with a details panel (PROPOSED, My Work) ---------- */
+.app-split-detail>.app-split-main{flex-basis:72%}
+.app-split-detail>.app-split-side{flex-basis:28%;min-width:300px}
+.app-table tbody tr.app-row-selected{background:var(--app-accent-light)}
+.app-text-danger{color:var(--app-danger)}
+
 /* ---------- Home and sign-in (PROPOSED) ---------- */
 .app-hero{display:flex;flex-wrap:wrap;gap:24px;align-items:center;justify-content:space-between;padding:24px 28px;border-radius:var(--app-radius-m);background:var(--app-brand-navy);color:var(--app-surface)}
 .app-hero .app-label,.app-hero .app-text{color:var(--app-menu-text-color)}

@@ -5,7 +5,7 @@
   scar-list.html          SCAR list
   scar-workspace.html     SCAR Workspace (View and Edit)
   supplier-portal.html    Supplier SCAR Response Portal
-  my-actions.html         My Actions & Approvals
+  my-actions.html         My Work (story 1392)
   admin.html              Administration & Configuration
   assistant.html          Quality Assistant panel
   agents.html             Quality agents (phase 4 preview)
@@ -518,58 +518,161 @@ def supplier_portal():
 
 
 # ======================================================================
-# My Actions & Approvals
+# My Work (story 1392): worklist on the left, details of the selected row on the right
 # ======================================================================
-def approval_row(rec, what, who, due, proposed, decision_note):
-    return (rec, what, who, num(due), proposed, status("Pending"),
-            f'<span class="app-actions" style="flex-wrap:nowrap"><button class="btn">{ic("check")}Approve</button><button class="btn">{ic("x")}Reject</button>'
-            f'<button class="btn">{ic("chat-text")}Request Information</button></span>')
+def counter(n=1000):
+    return f'<span class="app-label" style="align-self:flex-end">0/{n}</span>'
+
+
+def pager(shown, total):
+    return ('<div class="app-row"><span class="app-row" style="gap:8px"><span class="app-label">Show</span>'
+            '<select class="mock-input" style="width:auto"><option>25</option><option>50</option><option>100</option></select></span>'
+            f'<span class="app-actions"><span class="app-label">{shown} of {total}</span>'
+            f'<a class="app-icon-link" href="#" aria-label="Previous page">{ic("arrow-left")}</a>'
+            f'<a class="app-icon-link" href="#" aria-label="Next page">{ic("arrow-right")}</a></span></div>')
+
+
+def checkbox(label="Select row"):
+    return f'<input type="checkbox" aria-label="{label}">'
+
+
+def selected_table(headers, rows, selected=0):
+    """table(), with the selected row marked: its details show in the panel on the right."""
+    html = table(headers, rows)
+    marker = "<tbody><tr>"
+    if selected == 0:
+        return html.replace(marker, '<tbody><tr class="app-row-selected" aria-selected="true">', 1)
+    return html
+
+
+def kv(label, value):
+    return f'<div class="app-field app-field-stack"><span class="app-label">{label}</span><span class="app-value">{value}</span></div>'
+
+
+MY_ACTIONS = [
+    # action, source, record, href, priority, assigned, due, status, late
+    ("Collect missing heat-treat certificates from Keystone Alloys", "CAPA", "CAPA-2026-00030", "capa-workspace.html", "Critical", "09/03/2026", "09/13/2026", "Overdue", "2 days"),
+    ("Return 25 rejected units to supplier", "MRB", "MRB-2026-00081", "mrb-workspace.html", "High", "09/05/2026", "09/12/2026", "Overdue", "3 days"),
+    ("Review customer impact for FG-50021", "NCR", "NCR-2026-00143", "ncr-workspace.html", "High", "09/11/2026", "09/16/2026", "In Progress", ""),
+    ("Review 8D steps D7 and D8 and decide on each", "SCAR", "SCAR-2026-00024", "scar-workspace.html", "High", "09/14/2026", "09/18/2026", "In Progress", ""),
+    ("Check the next two supplier lots on RM-1042 for diameter", "CAPA", "CAPA-2026-00031", "capa-workspace.html", "Medium", "09/12/2026", "09/25/2026", "Not Started", ""),
+]
+
+
+def action_rows(rows, late_col=False):
+    out = []
+    for a, src, rec, href, pr, assigned, due, st, late in rows:
+        # On the Overdue tab every row is Overdue, so Late takes the Status column's place
+        last = f'<span class="app-text-danger app-num">{late} late</span>' if late_col else status(st)
+        r = [checkbox(), a, src, link(rec, href), severity(pr), num(assigned), num(due), last]
+        out.append(tuple(r))
+    return out
+
+
+def action_details():
+    a = MY_ACTIONS[0]
+    body = (f'<div class="app-stack" style="gap:4px"><strong>{a[0]}</strong><span class="app-row" style="justify-content:flex-start;gap:8px">{link(a[2], a[3])}{status(a[7])}</span></div>'
+            + grid(2, kv("Source", "CAPA"), kv("Priority", severity(a[4])), kv("Assigned by", "Kevin Jones"), kv("Assigned", num(a[5])),
+                   kv("Due", f'{num(a[6])}<br><span class="app-text-danger">Overdue by 2 days</span>'), kv("Type", "Supplier"))
+            + kv("Description", '<span class="app-text">Get the heat-treat certificates for lots RM48-9817 and RM48-9820 from Keystone Alloys and attach them to the CAPA. '
+                 'Without them the root cause can’t be confirmed.</span>')
+            + f'<div class="app-field app-field-stack"><span class="app-label">Completion notes <span class="req">*</span></span>'
+              f'<textarea class="mock-input" rows="3" maxlength="1000" placeholder="What was done, and where the evidence is"></textarea>{counter()}</div>'
+            + f'<div class="app-field app-field-stack"><span class="app-row"><span class="app-label">Evidence <span class="req">*</span></span>{pill("Evidence required: Yes", "info")}</span>'
+              f'<div class="app-dropzone">{ic("upload-simple")}Drop files here or <a href="#">browse</a></div></div>'
+            + f'<div class="app-actions" style="flex-wrap:wrap"><button class="btn" disabled title="Only for Not Started actions">{ic("arrow-right")}Start</button>'
+              f'<button class="btn btn-primary">{ic("check")}Complete</button>'
+              f'<button class="btn">{ic("clock")}Request Extension</button><button class="btn">{ic("user")}Reassign</button></div>'
+            + '<p class="app-label" style="margin:0"><strong>Start</strong> sets the action to In Progress (Not Started only). '
+              '<strong>Complete</strong> needs the notes, and a file when evidence is required; the action moves to Completed and Quality verifies it. '
+              '<strong>Request Extension</strong> opens a popup (new due date and reason, both required) that sends a due date extension to the Assigned by person’s Approvals; the due date changes only when they approve. '
+              '<strong>Reassign</strong> opens the shared Assign popup (1524). Every button writes a row to the record’s Activity.</p>')
+    return card("Action details", body, f'<a class="app-icon-link" href="#" aria-label="Close details">{ic("x")}</a>')
+
+
+APPROVALS = [
+    # type, record, href, requested by, requested, age, priority, due
+    ("MRB Approval", "MRB-2026-00084", "mrb-workspace.html", "Kevin Jones", "09/15/2026", "0 days", "High", "09/17/2026"),
+    ("Disposition Approval", "NCR-2026-00135", "ncr-workspace.html", "David Kim", "09/14/2026", "1 day", "Medium", "09/18/2026"),
+    ("Due Date Extension", "CAPA-2026-00029", "capa-workspace.html", "Robert Chen", "09/11/2026", "4 days", "Medium", "09/16/2026"),
+]
+
+
+def approval_details():
+    t, rec, href, who, req, age, pr, due = APPROVALS[0]
+    sig = ('<div class="app-list-stack">'
+           f'<div class="app-list-row"><span style="flex:1">Production Manager<br><span class="app-label">Tom Reyes · 09/15/2026</span></span>{pill("Approved", "success")}</div>'
+           f'<div class="app-list-row"><span style="flex:1">Quality Engineer (you)<br><span class="app-label">Maria Lopez</span></span>{status("Pending")}</div>'
+           f'<div class="app-list-row"><span style="flex:1">Quality Manager<br><span class="app-label">Linda Park</span></span>{status("Pending")}</div></div>')
+    body = (f'<div class="app-stack" style="gap:4px"><strong>{t}</strong><span class="app-row" style="justify-content:flex-start;gap:8px">{link(rec, href)}{status("Pending")}</span></div>'
+            + grid(2, kv("Requested by", who), kv("Requested", num(req)), kv("Due date", num(due)), kv("Priority", severity(pr)))
+            + kv("What", '<span class="app-text">Disposition for CS22-4410 castings (porosity), 120 units</span>')
+            + kv("Proposed disposition", "Sort / 100% Inspect")
+            + kv("Signatures", sig)
+            + f'<div class="app-field app-field-stack"><span class="app-label">Comments <span class="app-label">(required to reject or request information)</span></span>'
+              f'<textarea class="mock-input" rows="3" maxlength="1000"></textarea>{counter()}</div>'
+            + f'<div class="app-actions" style="flex-wrap:wrap"><button class="btn btn-primary">{ic("check")}Approve</button>'
+              f'<button class="btn">{ic("x")}Reject</button><button class="btn">{ic("chat-text")}Request Information</button>'
+              f'<a class="btn" href="{href}">{ic("eye")}Open Record</a></div>'
+            + '<p class="app-label" style="margin:0">Each decision records who, when and why (BR-013), and nobody can decide twice. '
+              'Approving a Due Date Extension moves the action’s due date to the one requested. Approve is the primary button and Reject a plain one, per the button standard (the story’s green and red are not used). Review on each row is an eye icon link that selects the row.</p>')
+    return card("Approval details", body, f'<a class="app-icon-link" href="#" aria-label="Close details">{ic("x")}</a>')
+
+
+def split(main, side):
+    return f'<div class="app-split app-split-detail"><div class="app-split-main">{main}</div><div class="app-split-side">{side}</div></div>'
 
 
 def my_actions():
-    f_row = ('<div class="app-row"><input class="mock-input" style="flex:1 1 240px;width:auto" placeholder="Search action, record or owner">'
-             '<select class="mock-input" style="width:auto"><option>All records</option><option>Quality Event</option><option>NCR</option><option>MRB</option><option>SCAR</option><option>CAPA</option></select>'
-             '<select class="mock-input" style="width:auto"><option>Any priority</option><option>Low</option><option>Medium</option><option>High</option><option>Critical</option></select>'
-             f'<button class="btn">{ic("funnel")}More filters</button></div>')
-    open_rows = [
-        ("Verify: raise final inspection sampling to 1 in 10 for OD", link("CAPA-2026-00031", "capa-workspace.html"), "Verifier", "Validation", "Medium", num("09/16/2026"), status("Completed"), "Mark Stevens"),
-        ("Review 8D steps D7 and D8 and decide on each", link("SCAR-2026-00024", "scar-workspace.html"), "Owner", "Supplier", pill("High", "warning"), num("09/18/2026"), status("In Progress"), "Maria Lopez"),
-        ("Check the next two supplier lots on RM-1042 for diameter", link("CAPA-2026-00031", "capa-workspace.html"), "Owner", "Validation", "Medium", num("09/25/2026"), status("Not Started"), "Maria Lopez"),
-    ]
-    overdue_rows = [
-        ("Return 25 rejected units to supplier", link("MRB-2026-00081", "mrb-workspace.html"), "Follow up", "Supplier", pill("High", "warning"), num("09/12/2026"), status("Overdue"), "Robert Chen", "3 days"),
-        ("Collect missing heat-treat certificates from Keystone Alloys", link("CAPA-2026-00030"), "Owner", "Supplier", pill("Critical", "danger"), num("09/13/2026"), status("Overdue"), "Maria Lopez", "2 days"),
-    ]
+    bulk = (f'<div class="app-row"><span class="app-label">Tick rows to act on several at once</span><span class="app-actions">'
+            f'<button class="btn" disabled title="Tick one or more rows first">{ic("arrow-right")}Start</button><button class="btn" disabled title="Tick one or more rows first">{ic("user")}Reassign</button></span></div>')
+    heads = [checkbox("Select all"), "Action", "Source", "Record ID", "Priority", "Assigned", "Due", "Status"]
+    actions_html = split(card("My Actions", bulk + selected_table(heads, action_rows(MY_ACTIONS)) + pager("1–5", "5")), action_details())
+
+    appr_rows = [(f'<strong>{t}</strong><br>{link(rec, href)}', who, num(req),
+                  f'<span class="app-icon-warn app-num">{age}</span>' if age.startswith("4") else num(age), severity(pr), status("Pending"),
+                  f'<a class="app-icon-link" href="#" title="Review" aria-label="Review">{ic("eye")}</a>')
+                 for t, rec, href, who, req, age, pr, due in APPROVALS]
+    sort = ('<select class="mock-input" style="width:auto"><option>Sort: Requested Date (Newest)</option><option>Sort: Requested Date (Oldest)</option>'
+            '<option>Sort: Due Date</option><option>Sort: Priority</option></select>')
+    approvals_html = split(card("My Approvals", selected_table(["Approval Type / Record ID", "Requested By", "Requested Date", "Age", "Priority", "Decision", ""], appr_rows)
+                                + pager("1–3", "3"), sort), approval_details())
+
+    overdue = [r for r in MY_ACTIONS if r[7] == "Overdue"]
+    overdue_html = split(card("Overdue", selected_table(heads[:-1] + ["Late"], action_rows(overdue, late_col=True)) + pager("1–2", "2")), action_details())
+
     done_rows = [
-        ("Notify Apex Industrial Systems about FG-50021", link("NCR-2026-00143", "ncr-workspace.html"), "Owner", "Escalation", num("08/27/2026"), status("Verified"), "Customer notice sent"),
-        ("Sort RM48-9817 with go / no-go gauge", link("MRB-2026-00081", "mrb-workspace.html"), "Follow up", "Inspection", num("09/05/2026"), status("Verified"), ""),
-        ("Install tool-life counter on lathe L-4", link("CAPA-2026-00031", "capa-workspace.html"), "Verifier", "Validation", num("09/12/2026"), status("Verified"), "Photos from ABC Precision"),
+        ("Notify Apex Industrial Systems about FG-50021", "NCR", link("NCR-2026-00143", "ncr-workspace.html"), num("08/27/2026"), status("Verified"), "Customer notice sent"),
+        ("Sort RM48-9817 with go / no-go gauge", "MRB", link("MRB-2026-00081", "mrb-workspace.html"), num("09/05/2026"), status("Verified"), ""),
+        ("Install tool-life counter on lathe L-4", "CAPA", link("CAPA-2026-00031", "capa-workspace.html"), num("09/12/2026"), status("Completed"), "Photos from ABC Precision"),
+        ("Approve disposition for MC77-3290", "NCR", link("NCR-2026-00131", "ncr-workspace.html"), num("09/08/2026"), pill("Approved", "success"), "Approval"),
     ]
+    done_html = card("Completed in the last 30 days", table(["Action", "Source", "Record ID", "Completed", "Status", "Notes"], done_rows)
+                     + pager("1–4", "4")
+                     + '<p class="app-label" style="margin:0">My finished actions and my approval decisions. Selecting a row opens the same details panel, read only.</p>')
 
-    def open_btn(label="Open", icon="eye"):
-        return f'<span class="app-actions"><button class="btn">{ic(icon)}{label}</button></span>'
-
-    actions_html = card("Actions", f_row + table(["Action", "Record", "My role", "Type", "Priority", "Due", "Status", "Owner", ""],
-                        [(a, r, role, t, p, d, s, o, open_btn("Mark Complete", "check") if s_label == "Not Started" or s_label == "In Progress" else open_btn("Verify", "check-circle"))
-                         for (a, r, role, t, p, d, s, o), s_label in zip(open_rows, ["Completed", "In Progress", "Not Started"])])
-                        + '<p class="app-label" style="margin:0">Marking an action complete needs a note, and evidence when it is required. Quality verifies it afterwards.</p>')
-    approvals_html = card("Approvals waiting on me", table(["Record", "What", "Requested by", "Decision date", "Proposed disposition", "Status", "My decision"],
-                          [approval_row(link("MRB-2026-00084"), "Disposition for CS22-4410 castings (porosity)", "Kevin Jones", "09/15/2026", "Sort / 100% Inspect", ""),
-                           approval_row(link("NCR-2026-00135"), "Disposition approval for bore runout, MC77-3302", "David Kim", "09/17/2026", "Rework", "")])
-                          + '<p class="app-label" style="margin:0">A comment is required for anything but Approve. Each decision records who, when and why (BR-013), and nobody can approve twice.</p>')
-    overdue_html = card("Overdue", table(["Action", "Record", "My role", "Type", "Priority", "Due", "Status", "Owner", "Late", ""],
-                        [(a, r, role, t, p, d, s, o, f'<span class="app-icon-warn">{ic("clock")} {late}</span>', open_btn()) for a, r, role, t, p, d, s, o, late in overdue_rows]))
-    done_html = card("Completed in the last 30 days", table(["Action", "Record", "My role", "Type", "Completed", "Status", "Notes"], done_rows))
-    kpis = grid(4, kpi("Open actions", "5", "3 due, 2 overdue"), kpi("Awaiting my approval", "2", "1 due today"), kpi("Overdue", "2", "Oldest 3 days"), kpi("Completed", "3", "Last 30 days"))
+    kpis = grid(4, kpi("Open actions", "5", "3 due, 2 overdue"), kpi("Awaiting my approval", "3", "1 due tomorrow"), kpi("Overdue", "2", "Oldest 3 days"), kpi("Completed", "4", "Last 30 days"))
+    search = (f'<input class="mock-input" style="width:260px" placeholder="Search my work" aria-label="Search my work">'
+              f'<button class="btn">{ic("funnel")}Filter</button>')
+    spec = card("How this screen works (story 1392)", '<div class="app-list-stack">'
+                '<div class="app-list-row"><span><strong>Menu and title.</strong> The menu item and page are both <em>My Work</em>; the screen in the app is <code>MyWork</code>, and it needs a signed-in user (audit SC-4). It lists only what’s assigned to the signed-in user.</span></div>'
+                '<div class="app-list-row"><span><strong>Search.</strong> Searches the open tab as you type: action title, description, record ID, approval type and Requested By. Not case sensitive, matches any part of the text.</span></div>'
+                '<div class="app-list-row"><span><strong>Filter.</strong> Opens a filter drawer, built like the NCR list’s: Source (Quality Event, NCR, MRB, CAPA, SCAR), Priority, Status, and a Due date range. Applies to the open tab; Clear resets it. The tab counts ignore filters.</span></div>'
+                '<div class="app-list-row"><span><strong>Tabs.</strong> Actions: my open actions (Not Started, In Progress, Overdue), sorted by Due date, oldest first. Approvals: my Pending approvals. Overdue: open actions past their due date, with a count. Completed: my actions and decisions from the last 30 days.</span></div>'
+                '<div class="app-list-row"><span><strong>Details panel.</strong> Selecting a row shows its details on the right without leaving the page; the first row is selected when a tab opens. Record ID opens the record.</span></div>'
+                '<div class="app-list-row"><span><strong>Source.</strong> NCR, CAPA, MRB, SCAR or QE, from the action’s RecordType. No HOLD: a hold is released on its NCR, so the task is an Action on that NCR.</span></div>'
+                '<div class="app-list-row"><span><strong>Model adds (proposed).</strong> Approval needs <code>RequestedById</code> (User), <code>DueDate</code> (Date) and <code>ProposedDueDate</code> (Date, extension requests only), and a RecordType for Action so an extension can point at it. Approval Type comes from the RecordType; Age from <code>RequestedDate</code>; Priority from the record.</span></div>'
+                '</div>')
     body = f"""<main class="app-page-wide">
-{page_header("My Actions &amp; Approvals", "Everything assigned to me across quality records")}
+{page_header("My Work", "Everything assigned to me across quality records", search)}
 <div class="app-stack">
 {kpis}
-{tabs_bar([("actions", "Actions", "3"), ("approvals", "Approvals", "2"), ("overdue", "Overdue", "2"), ("completed", "Completed", "")])}
+{tabs_bar([("actions", "Actions", "5"), ("approvals", "Approvals", "3"), ("overdue", "Overdue", "2"), ("completed", "Completed", "")])}
 {panel("actions", actions_html, True)}{panel("approvals", approvals_html)}{panel("overdue", overdue_html)}{panel("completed", done_html)}
+{spec}
 </div>
 </main>"""
-    return shell("My Actions & Approvals", "My Actions", body, "", PAGE_SCRIPT)
+    return shell("My Work", "My Work", body, "", PAGE_SCRIPT)
 
 
 # ======================================================================
@@ -780,7 +883,7 @@ def link_existing_screens():
     import re
     out = DOCS / APP
     menu = [("arrows-clockwise", "SCAR", "scar-list.html"), ("tree-structure", "Lot Trace", "lot-trace.html"),
-            ("list-checks", "My Actions", "my-actions.html"), ("gear", "Administration", "admin.html")]
+            ("list-checks", "My Work", "my-actions.html"), ("gear", "Administration", "admin.html")]
     skip = {name for name, _ in SCREENS}
     for path in sorted(out.glob("*.html")):
         if path.name in skip:
