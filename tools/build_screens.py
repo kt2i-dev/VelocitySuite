@@ -333,7 +333,7 @@ ROWS = [
 
 
 def list_screen(*, title, active, heading, desc, new_label, kpis, statuses, extra_filters, headers, rows, count, search):
-    """The list template: title and buttons, four KPI cards, one filter row, the table, paging.
+    """The list template: title and buttons, one row of KPI cards (four or five), one filter row, the table, paging.
     kpis: (label, value, note, warn). rows: lists of cell html (the first cell holds the record link)."""
     kpi_html = "".join(
         f'<a class="app-kpi" href="#"><span class="app-kpi-label">{l}</span><span class="app-kpi-value app-num">{v}</span>'
@@ -356,7 +356,7 @@ def list_screen(*, title, active, heading, desc, new_label, kpis, statuses, extr
 <div class="app-actions"><button class="btn">{ic("download-simple")}Export</button><button class="btn btn-primary">{ic("plus")}{new_label}</button></div></div>
 </div>
 <div class="app-stack">
-<div class="app-grid app-cols-4">{kpi_html}</div>
+<div class="app-grid app-cols-{len(kpis)}">{kpi_html}</div>
 <div class="app-card app-card-sm app-stack">
 <div class="app-row">
 <input class="mock-input" style="flex:1 1 260px;width:auto" placeholder="{search}">
@@ -428,7 +428,7 @@ def qe_list():
 
 MRB_ROWS = [
     ("MRB-2026-00084", "CS22-4410 castings", "NCR-2026-00142", "Under Review", "60", "Use As Is (proposed)", "2 of 3", "Today", "Kevin Jones", False),
-    ("MRB-2026-00083", "PL55-0712 seals", "NCR-2026-00139", "Under Review", "300", "Return to Vendor (proposed)", "1 of 3", "09/14/2026", "David Kim", True),
+    ("MRB-2026-00083", "PL55-0712 seals", "NCR-2026-00139", "Under Review", "300", "Return to Vendor (proposed)", "1 of 3", "08/28/2026", "David Kim", True),
     ("MRB-2026-00082", "FS08-2291 fasteners", "NCR-2026-00140", "Disposition Approval", "1,200", "Sort / 100% Inspect", "3 of 3", "09/10/2026", "Maria Lopez", False),
     ("MRB-2026-00081", "RM-1042 shafts, 160 held", "NCR-2026-00143", "Completed", "160", "Sort / 100% Inspect", "4 of 4", "08/29/2026", "Maria Lopez", False),
     ("MRB-2026-00080", "MC77-3302 housings", "NCR-2026-00135", "Under Review", "24", "Rework (proposed)", "0 of 3", "09/18/2026", "David Kim", False),
@@ -444,8 +444,9 @@ def mrb_list():
     return list_screen(
         title="MRB list", active="MRB", heading="Material Review Board", new_label="New MRB",
         desc="Decisions on nonconforming material: what to do with it and who approved",
-        kpis=[("Under review", "3", "Waiting on approvers", False), ("Waiting on me", "1", "MRB-2026-00084 · due today", False),
-              ("Information requested", "1", "An approver asked a question · past due", True), ("Completed (30 days)", "5", "1,960 units dispositioned", False)],
+        kpis=[("Total MRBs", "7", "All statuses", False), ("Under Review", "3", "Being evaluated", False),
+              ("Pending Decision", "1", "In Disposition Approval", False), ("Completed This Month", "2", "960 units dispositioned", False),
+              ("Overdue", '<span class="app-text-danger">1</span>', "Past the due date", True)],
         statuses=MRB_STATUSES,
         extra_filters=[["Any disposition", "Use As Is", "Rework", "Repair", "Sort / 100% Inspect", "Scrap", "Return to Vendor"], ["Any approver", "Me"]],
         headers=["MRB", "Material · NCR", "Status", "Quantity", "Disposition", "Approvals", "Decision due", "Requested by"],
