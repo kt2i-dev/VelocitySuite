@@ -72,6 +72,9 @@ def load_graph(paths):
         sys.exit(f"The graph pages don't join into valid JSON ({e}). Pass every page, in order.")
 
 
+COMPARISONS = {"Eq", "NotEq", "Neq", "Lt", "Gt", "LtEq", "GtEq", "Le", "Ge"}
+
+
 class Graph:
     def __init__(self, xre):
         self.n = xre["nodes"]
@@ -108,6 +111,9 @@ class Graph:
             node = self.n[j]
             if node.get("_type") == "Text" and node.get("TextValue") is not None:
                 out.append(node["TextValue"])
+            # Operands of a comparison (If(Status = "Suspect", ...)) are values, not classes.
+            if node.get("_type") == "BinaryOperation" and node.get("Operator") in COMPARISONS:
+                continue
             if d < depth:
                 stack.extend((t, d + 1) for t, _, _ in self.kids[j])
         return out
@@ -158,6 +164,7 @@ def parse_spec(path):
                     print(f"spec: can't read '{part}' on {name}", file=sys.stderr)
                     continue
                 an, target, typ, star = a.groups()
+                typ = typ.split(";")[0].strip() if typ else typ  # "(Decimal; note)" -> Decimal
                 attrs[an] = {
                     "target": target,
                     "type": f"{target} Identifier" if target else TYPE_MAP.get((typ or "text").lower(), "Text"),
