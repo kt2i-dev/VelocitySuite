@@ -72,6 +72,9 @@ def load_graph(paths):
         sys.exit(f"The graph pages don't join into valid JSON ({e}). Pass every page, in order.")
 
 
+COMPARISONS = {"Eq", "NotEq", "Neq", "Lt", "Gt", "LtEq", "GtEq", "Le", "Ge"}
+
+
 class Graph:
     def __init__(self, xre):
         self.n = xre["nodes"]
@@ -108,6 +111,9 @@ class Graph:
             node = self.n[j]
             if node.get("_type") == "Text" and node.get("TextValue") is not None:
                 out.append(node["TextValue"])
+            # Operands of a comparison (If(Status = "Suspect", ...)) are values, not classes.
+            if node.get("_type") == "BinaryOperation" and node.get("Operator") in COMPARISONS:
+                continue
             if d < depth:
                 stack.extend((t, d + 1) for t, _, _ in self.kids[j])
         return out
@@ -158,6 +164,7 @@ def parse_spec(path):
                     print(f"spec: can't read '{part}' on {name}", file=sys.stderr)
                     continue
                 an, target, typ, star = a.groups()
+                typ = typ.split(";")[0].strip() if typ else typ  # "(Decimal; note)" -> Decimal
                 attrs[an] = {
                     "target": target,
                     "type": f"{target} Identifier" if target else TYPE_MAP.get((typ or "text").lower(), "Text"),
@@ -427,7 +434,9 @@ def theme_checks(rep, css, cfg, g=None, xre=None):
         rep.ok("TH-5", "Every selector is defined once.")
 
     # TH-6 !important
-    allowed = cfg.get("theme_important_allowed", {})
+    # Minified CSS drops the spaces around , > + ~, so compare selectors without them.
+    squash = lambda s: re.sub(r"\s*([>+~,])\s*", r"\1", re.sub(r"\s+", " ", s)).strip()
+    allowed = {squash(s): w for s, w in cfg.get("theme_important_allowed", {}).items()}
     bad = 0
     for r in rules:
         k = sum(1 for _, _, imp in r["decls"] if imp)
@@ -437,7 +446,8 @@ def theme_checks(rep, css, cfg, g=None, xre=None):
         head = r["head"][:80]
         if documented:
             continue
-        why = allowed.get(r["head"]) or next((w for s, w in allowed.items() if s in r["selectors"]), None)
+        sels = {squash(s) for s in r["selectors"]}
+        why = allowed.get(squash(r["head"])) or next((w for s, w in allowed.items() if s in sels), None)
         if why:
             rep.rows.append(("TH-6", f"TH-6:{head}:important", f"ACCEPTED ({why})", f"{head} has {k} !important."))
         else:
