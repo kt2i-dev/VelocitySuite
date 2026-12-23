@@ -436,7 +436,7 @@ def mrb_list():
         extra_filters=[["Any disposition"] + M.DISPOSITIONS, ["Any approver", "Me"]],
         headers=["MRB", "Related NCR", "Part Number", "Lot", "Status", "Quantity", "Disposition", "Approvals", "Date Opened", "Decision due", "Requested by"],
         rows=rows, count="Showing 1–7 of 7 MRBs", search="Search MRB number, NCR, material or lot")
-    return with_drawer(html, drawers)
+    return with_drawer(html.replace('class="app-table"', 'class="app-table app-table-compact"'), drawers)
 
 
 def with_drawer(html, drawers):
@@ -884,7 +884,7 @@ def capa_workspace():
               ("09/10/2026 09:00", "Kevin Jones", "completed the implementation review; moved to Implementation"),
               ("09/12/2026 15:30", "Sarah Mitchell", "verified 2 supplier actions with photos from ABC Precision")]
     side = "".join([
-        readiness("Closure readiness", [(True, "Root cause, escape point and investigation summary confirmed"), (False, "Corrective actions verified", "2 of 4"),
+        readiness("Closure readiness", [(True, "Problem statement, business impact and scope are filled in"), (True, "Root cause, escape point and investigation summary confirmed"), (False, "Corrective actions verified", "2 of 4"),
                                         (False, "Effectiveness criteria measured", "1 of 2 being monitored"), (False, "Effectiveness result is Effective")],
                   "Close CAPA opens the Close popup once every item is met (BR-008, BR-009)."),
         related([("QE-2026-00187", "Quality Event", "Investigation"), ("NCR-2026-00143", "NCR", "Closed"),
