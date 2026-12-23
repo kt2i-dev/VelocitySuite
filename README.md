@@ -42,7 +42,8 @@ branch → main / docs**). No build step and no workflow.
 | `tools/build_screens_more.py` | Builds the rest of the screens in `quality-event-capa/` (Create / Edit Quality Event, Lot Trace, SCAR list and workspace, Supplier Portal, My Actions, Administration, Quality Assistant, Quality agents) and links them into the screens above. It reuses `build_screens.py` and writes only its own files. Edit there and rerun it |
 | `tools/build_icons.py` | Builds `docs/assets/icons.svg` from the button icons plus the menu and status icons |
 | `tools/build_data_model.py` | Builds the Quality Event & CAPA data model page from `tools/data/model.json`. Groups, descriptions and design notes are in the script; rerun it rather than editing `data-model.html` |
-| `tools/check_site.py` | Rebuilds the site in a temporary folder and fails if a committed page differs from its generator, or a link or anchor is broken. Run it before committing |
+| `tools/mock_data.py` | Picklists (read from `model.json`) and the demo records that more than one screen shows |
+| `tools/check_site.py` | Rebuilds the site in a temporary folder and fails if a committed page differs from its generator, a link or anchor is broken, or a mockup shows a picklist value that isn’t in `model.json`. Run it before committing |
 | `tools/make_model_json.py` | Refreshes `tools/data/model.json` (names, types, mandatory flags, lookup records) from the live model, after a publish that changes it |
 
 ## Coming soon
