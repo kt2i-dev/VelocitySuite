@@ -20,7 +20,7 @@
 <li><strong>Major supplier or systemic problem:</strong> Quality Event → NCR → Lot trace → MRB + SCAR + CAPA → Effectiveness check → Close</li>
 </ul>
 <h3>Where events come from</h3>
-<p>Incoming inspection, receiving, production, in-process and final inspection, laboratory/test, customer complaints, suppliers, audits, equipment, process monitoring (SPC), warehouse, returns/RMA, engineering, or a user-defined source. Sources are configurable reference data.</p>
+<p>Incoming inspection, receiving, production, in-process and final inspection, laboratory and test, customer complaints, suppliers, audits, equipment, warehouse, returns and engineering. The app records the <strong>source</strong> as one of three fixed values (<code>EventSource</code>: Internal, Customer, Supplier); how it was found goes in Detection method.</p>
 <h3>Design principles for every screen</h3>
 <ul>
 <li><strong>Status changes through business actions</strong> (Submit Event, Place on Hold, Request MRB, Issue SCAR). Users never pick or type a status.</li>
@@ -35,14 +35,13 @@
 <div class="card">
 <h3>Quality Event</h3>
 <p>Records the issue when it’s found: where, what product, material and lot, quantities, risk and immediate actions. A basic event should take a Quality Inspector about a minute.</p>
-<div class="flow"><b>Draft</b><i>→</i><b>Submitted</b><i>→</i><b>Under Review</b><i>→</i><b>Contained</b><i>→</i><b>Investigation</b><i>→</i><b>Action Required</b><i>→</i><b>Verification</b><i>→</i><b>Closed</b></div><p class="muted">Also: Reopened. These are the <code>QualityEventStatus</code> values in the app’s database.</p>
-<p class="muted">Also: Reopened, and possibly Awaiting MRB, Awaiting Supplier, Awaiting CAPA, On Hold and Cancelled. Submitted → Under Review when a Quality Engineer is assigned; → Contained when an immediate hold is placed.</p>
+<div class="flow"><b>Draft</b><i>→</i><b>Submitted</b><i>→</i><b>Under Review</b><i>→</i><b>Contained</b><i>→</i><b>Investigation</b><i>→</i><b>Action Required</b><i>→</i><b>Verification</b><i>→</i><b>Closed</b></div><p class="muted">Also: Reopened. These are the <code>QualityEventStatus</code> values in the app. Submitted → Under Review on Begin Review; → Contained on Containment.</p>
 
 <h3>NCR: Nonconformance Report</h3>
 <p>Formally documents material, product or process conditions that don’t meet requirements. Created directly or from a Quality Event.</p>
 <div class="flow"><b>Draft</b><i>→</i><b>Submitted</b><i>→</i><b>Containment</b><i>→</i><b>Investigation</b><i>→</i><b>Disposition Approval</b><i>→</i><b>Verification</b><i>→</i><b>Closed</b></div><p class="muted">The <code>NCRStatus</code> values decided 12/07/2026 (story 895). Disposition Approval is approved (to Verification) or rejected (back to Investigation); Verification can be rejected back to Disposition Approval. Investigation here means working out how much material is affected; finding and fixing the cause is the CAPA’s job.</p>
 <ul>
-<li><strong>Risk classification:</strong> Low (limited quantity, no customer exposure, isolated cause), Medium (larger quantity, possible repeat, production impact, supplier involved), High (customer exposure, safety or regulatory concern, repeat problem, multiple lots, major disruption), Critical (safety-critical, reportable, significant customer exposure, recall potential). Thresholds are configurable.</li>
+<li><strong>Risk</strong> is the Quality Event’s <code>Severity</code> (Low, Medium, High, Critical), with Probability and Detectability (1–5) behind the risk score. High means customer exposure, safety or regulatory concern or a repeat problem; Critical means safety-critical, reportable or recall potential.</li>
 <li><strong>Containment</strong> is tracked separately from corrective action: stop production, quarantine, hold, block shipment, 100% inspection, segregate, notify customer or supplier, inspect adjacent lots, WIP, finished goods or warehouse stock. Each action has an owner, due date, status, evidence and inspected / accepted / rejected quantities.</li>
 <li><strong>Can’t close</strong> while required containment is open, a required MRB is incomplete, the disposition isn’t recorded, or a required CAPA or SCAR hasn’t been started.</li>
 </ul>
@@ -84,7 +83,7 @@
 </ul>
 
 <h3>Actions</h3>
-<div class="flow"><b>Draft</b><i>→</i><b>Not Started</b><i>→</i><b>In Progress</b><i>→</i><b>Completed</b><i>→</i><b>Verified</b></div><p class="muted">The <code>ActionStatus</code> values in the app’s database.</p>
+<div class="flow"><b>Not Started</b><i>→</i><b>In Progress</b><i>→</i><b>Completed</b><i>→</i><b>Verified</b></div><p class="muted">The active <code>ActionStatus</code> values in the app.</p>
 <p>One Action type is used everywhere (NCR, MRB, CAPA, SCAR, containment, audit, effectiveness). Marking an action complete doesn’t close it if Quality needs to verify it. Completing one needs notes, and evidence when required.</p>
 </div>
 
@@ -103,6 +102,18 @@
 
 <h2 id="rules">Business rules</h2>
 <div class="card">
+<h3>Rules users will notice</h3>
+<p>Status is never typed or picked: it only changes through workflow buttons, and each change writes an audit row. A button that can’t be used yet stays visible but disabled, with the reason as its tooltip.</p>
+<div class="dm-wrap"><table class="dm"><thead><tr><th>Record</th><th>Rule</th></tr></thead><tbody>
+<tr><td>Quality Event</td><td>Move to Verification only when every linked NCR, MRB, SCAR and CAPA is done.</td></tr>
+<tr><td>NCR</td><td>One per Quality Event. A new NCR creates its Quality Event first.</td></tr>
+<tr><td>NCR</td><td>Closing needs the requirement and observed condition, all containment actions done, a completed MRB if one is required, a recorded disposition, and a SCAR or CAPA created if one is required.</td></tr>
+<tr><td>MRB</td><td>Disposition Approved needs every approval and disposition quantities matching the quantity on hold. A rejection sends it back to Under Review and resets all approvals to Pending.</td></tr>
+<tr><td>CAPA</td><td>Action Plan needs a confirmed root cause. Closing needs every action Verified and the effectiveness result Effective. Not Effective sends it back to Investigation.</td></tr>
+<tr><td>Action</td><td>Completing one needs a note, and a file when evidence is required.</td></tr>
+<tr><td>Any record</td><td>Reopening needs a reason. Closed records are read-only.</td></tr>
+</tbody></table></div>
+<h3>Numbered rules</h3>
 <ul>
 <li><strong>BR-001</strong> Every submitted Quality Event gets a unique system-generated number.</li>
 <li><strong>BR-002</strong> A Quality Event can’t be submitted without a problem description.</li>
@@ -149,7 +160,7 @@
 <li><strong>MRB Member:</strong> from quality, engineering, manufacturing, supply chain, procurement or operations. Reviews nonconforming material and votes on dispositions.</li>
 <li><strong>Quality Manager:</strong> approves CAPAs, major NCR closures and MRB decisions (within thresholds), reviews overdue events, reopens closed records, sees organization-wide metrics.</li>
 <li><strong>Supplier User:</strong> through the Supplier Portal only. Acknowledges, submits containment, root cause, corrective actions and evidence for their own company’s SCARs.</li>
-<li><strong>Administrator:</strong> configures plants, departments, products, materials, defect codes, event types and sources, risk levels, dispositions, CAPA and root-cause categories, workflow, approval, notification and escalation rules, and users.</li>
+<li><strong>Administrator:</strong> configures plants, departments, products, materials, defect codes, event types, defect codes, sites and departments; later, workflow, approval, notification and escalation rules, and users.</li>
 </ul>
 </div>
 
@@ -191,13 +202,11 @@
 
 <h2 id="confirm">To confirm</h2>
 <div class="card">
-<p class="muted">The source documents disagree on these. This page follows the UI/UX build specification.</p>
+<p class="muted">Open questions. Everything else on this page is decided.</p>
 <ul>
-<li><strong>Statuses:</strong> <em>Decided:</em> the app’s database status lookups (NCRStatus, QualityEventStatus, MRBStatus, CAPAStatus, SCARStatus, ActionStatus, EffectivenessStatus), shown above, not the specs’ lifecycles. NCRStatus drops Root Cause, CAPA Actions and Effectiveness, which repeat the CAPA’s lifecycle. They follow the functional spec for CAPA and SCAR. Screens show each status’s <code>Label</code> (“QA Triage”), not its Id (“QaTriage”).</li>
-<li><strong>Quality Event detail tabs:</strong> the functional spec lists Overview, Material / Product, Lot Trace, Containment, NCR / MRB, Corrective Action, Attachments, Activity; the UI/UX spec lists Overview, Impact, Containment, Related Records, Actions, Attachments, Activity.</li>
-<li><strong>SCAR tabs:</strong> the UI/UX spec lists Overview, 8D Supplier Response, Actions, Communication, Evidence. The SCAR Workspace follows the 12/07/2026 tab decision instead (Overview, Supplier Response, Actions, Activity, Attachments), as the other records do. The supplier-facing messages the spec calls Communication show on the Supplier Portal.</li>
-<li><strong>SCAR button after Manufacturer Review:</strong> the name is pending (flag F-17). The mockup shows it as “Implementation”, after the status it moves to.</li>
-<li><strong>Navigation:</strong> the functional spec has Suppliers in the main menu; the UI/UX spec has My Actions instead. <em>Decided:</em> a left side menu, as the built app has, not the specs’ top bar.</li>
+<li><strong>NCR investigation:</strong> whether a team, analysis method and recommendations are needed later.</li>
+<li><strong>CAPA effectiveness:</strong> whether the gauge and trend chart move to a later story.</li>
+<li><strong>CAPA closure exception:</strong> BR-009 allows a manager to document an exception; the app has no such step yet.</li>
 </ul>
 </div>
 </main></body></html>

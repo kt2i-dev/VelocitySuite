@@ -14,6 +14,9 @@ They use docs/assets/app.css (the app-* classes and tokens) and docs/assets/icon
 from html import escape
 from pathlib import Path
 
+import mock_data as M
+from mock_data import CAPA_ROWS, MRB_ROWS, NCR_ROWS as ROWS, QE_ROWS
+
 DOCS = Path(__file__).resolve().parent.parent / "docs"
 APP = "quality-engineering/quality-event-capa"
 ROOT = "../../"  # from the app folder back to docs/
@@ -47,13 +50,11 @@ VARIANT = {
     "Approved": "success", "Information Requested": "warning", "Rejected": "danger",
     "Active": "danger", "Released": "success", "Overdue": "danger",
 }
-NCR_STATUSES = ["Draft", "Submitted", "Containment", "Investigation", "Disposition Approval", "Verification", "Closed"]
-QE_STATUSES = ["Draft", "Submitted", "Under Review", "Contained", "Investigation", "Action Required", "Verification", "Closed", "Reopened"]
-MRB_STATUSES = ["Draft", "Under Review", "Disposition Approval", "Completed"]
-CAPA_STATUSES = ["Draft", "Investigation", "Root Cause Identified", "Action Plan", "Implementation",
-                 "Effectiveness Review", "Closed", "Reopened"]
-SCAR_STATUSES = ["Draft", "Issued", "Supplier Acknowledged", "Supplier Response", "Manufacturer Review",
-                 "Implementation", "Verification", "Closed"]
+NCR_STATUSES = M.lookup("NCRStatus")
+QE_STATUSES = M.lookup("QualityEventStatus")
+MRB_STATUSES = M.lookup("MRBStatus")
+CAPA_STATUSES = M.lookup("CAPAStatus")
+SCAR_STATUSES = M.lookup("SCARStatus")
 
 
 def pill(label, variant=""):
@@ -111,11 +112,11 @@ SCRIPT = """<script>
 </script>"""
 
 
-def page(title, body, mockbar="", script=""):
+def page(title, body, mockbar="", script="", head=""):
     return f"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{title} · Mockup</title>
-<link rel="stylesheet" href="{ROOT}assets/app.css"></head>
+<link rel="stylesheet" href="{ROOT}assets/app.css">{head}</head>
 <body>
 <div class="mock-bar"><strong>Mockup</strong><span>{title}</span>{mockbar}<span class="mock-sp"></span><a href="index.html">Quality Event &amp; CAPA</a><a href="{ROOT}template.html">Screen template notes</a><a href="{ROOT}index.html">Mockups home</a></div>
 {body}
@@ -124,7 +125,11 @@ def page(title, body, mockbar="", script=""):
 """
 
 
-def shell(title, active, body, mockbar="", script=""):
+def as_of(date):
+    return f'<span class="mock-note">As of {date}</span>'
+
+
+def shell(title, active, body, mockbar="", script="", head=""):
     items = []
     for icon, label, href in MENU:
         if icon == "-":
@@ -142,7 +147,7 @@ def shell(title, active, body, mockbar="", script=""):
 <div class="mock-user">{ic("bell")}<span class="mock-avatar">ML</span><span>Maria Lopez<small>Quality Engineer</small></span></div></header>
 {body}
 </div></div>"""
-    return page(title, inner, mockbar, script)
+    return page(title, inner, mockbar, script, head)
 
 
 # ---------- building blocks ----------
@@ -261,7 +266,7 @@ def evidence():
 
 
 def workspace(*, title, active, back, number, pills, subtitle, primary, actions, more, key_fields, lifecycle,
-              current, alert, tabs, side, kind, submit, rules):
+              current, alert, tabs, side, kind, submit, rules, date, edit_note=None, mockbar="", popup=""):
     """The Details/Edit Screen Template. primary = (label, icon, disabled reason or None).
     submit = (label, icon): the first workflow step, shown in New mode. rules: Validation rules rows for New/Edit mode."""
     p_label, p_icon, p_reason = primary
@@ -305,31 +310,28 @@ def workspace(*, title, active, back, number, pills, subtitle, primary, actions,
 <div class="app-split">
 <div class="app-split-main">
 {tab_html}
-<p class="mock-note edit-only not-new" style="align-self:flex-start">Edit mode: the {tabs[0][1]} cards switch to inputs in place. Fields set by the system stay as text. No Delete here: Drafts are deleted from the list (System Administrator).</p>
+<p class="mock-note edit-only not-new" style="align-self:flex-start">{edit_note or f"Edit mode: the {tabs[0][1]} cards switch to inputs in place."} Fields set by the system stay as text. No Delete here: Drafts are deleted from the list (System Administrator).</p>
 <p class="mock-note new-only" style="align-self:flex-start">New mode: the same screen with Id 0. Every {tabs[0][1]} card is an input; files picked in Evidence upload on the first save. Save Draft or {submit[0]} opens the new {kind}.</p>
 {panels}
 </div>
 <aside class="app-split-side"><div class="view-only app-stack">{side}</div><div class="edit-only app-stack">{validation(rules)}</div></aside>
 </div>
-</main>"""
-    return shell(title, active, body, TOGGLE, SCRIPT)
+</main>{popup}"""
+    return shell(title, active, body, TOGGLE + as_of(date) + mockbar, SCRIPT)
 
 
 # ======================================================================
 # NCR list
 # ======================================================================
-ROWS = [
-    ("NCR-2026-00143", "Shaft diameter out of tolerance", "RM-1042", "Containment", "High", "RM48-9817", True, "ABC Precision Components", "Maria Lopez", "08/25/2026", False),
-    ("NCR-2026-00142", "Porosity in housing casting", "CS-2210", "Disposition Approval", "Medium", "CS22-4410", True, "Northline Castings", "Kevin Jones", "08/22/2026", False),
-    ("NCR-2026-00141", "Label misprint on carton", "PK-0311", "Submitted", "Low", "PK03-1187", False, "Internal (Packaging)", "Sarah Mitchell", "08/21/2026", False),
-    ("NCR-2026-00140", "Thread pitch gauge failure", "FS-0880", "Investigation", "Medium", "FS08-2291", False, "Summit Fasteners", "Maria Lopez", "08/18/2026", False),
-    ("NCR-2026-00139", "Seal hardness below specification", "PL-5520", "Submitted", "High", "PL55-0712", True, "Delta Polymer Supply", "David Kim", "08/15/2026", True),
-    ("NCR-2026-00138", "Weld spatter on mounting bracket", "FG-31007", "Verification", "Low", "WIP-31007-B", False, "Internal (Line 3)", "Kevin Jones", "08/12/2026", False),
-    ("NCR-2026-00137", "Heat-treat certificate missing", "RM-2040", "Investigation", "Critical", "RM20-5530", True, "Keystone Alloys", "Maria Lopez", "08/11/2026", True),
-    ("NCR-2026-00136", "Surface scratches on cover", "FG-20415", "Draft", "Low", "FG20-0098", False, "Internal (Paint)", "Sarah Mitchell", "08/10/2026", False),
-    ("NCR-2026-00135", "Bore runout out of tolerance", "MC-7781", "Disposition Approval", "Medium", "MC77-3302", False, "Internal (Machining)", "David Kim", "08/07/2026", False),
-    ("NCR-2026-00131", "Wrong resin grade received", "PL-5521", "Closed", "Medium", "PL55-0650", False, "Delta Polymer Supply", "Kevin Jones", "07/29/2026", False),
-]
+
+
+def row_icons(open_href="#", draft=False):
+    """Details, related records, then Delete (Draft rows only)."""
+    out = (f'<a class="app-icon-link" href="{open_href}" title="Details" aria-label="Details">{ic("eye")}</a>'
+           f'<a class="app-icon-link" href="#" title="Related records" aria-label="Related records">{ic("link")}</a>')
+    if draft:
+        out += f'<a class="app-icon-link app-icon-link-danger" href="#" title="Delete (System Administrator, Draft only)" aria-label="Delete">{ic("trash")}</a>'
+    return f'<td style="white-space:nowrap">{out}</td>'
 
 
 def list_screen(*, title, active, heading, desc, new_label, kpis, statuses, extra_filters, headers, rows, count, search):
@@ -337,7 +339,7 @@ def list_screen(*, title, active, heading, desc, new_label, kpis, statuses, extr
     kpis: (label, value, note, warn). rows: lists of cell html (the first cell holds the record link)."""
     kpi_html = "".join(
         f'<a class="app-kpi" href="#"><span class="app-kpi-label">{l}</span><span class="app-kpi-value app-num">{v}</span>'
-        f'<span class="app-kpi-note">{(ic("clock") + " ") if w else ""}{n}</span></a>' for l, v, n, w in kpis)
+        + (f'<span class="app-kpi-note">{(ic("clock") + " ") if w else ""}{n}</span>' if n else "") + "</a>" for l, v, n, w in kpis)
     options = "".join(f"<option>{st}</option>" for st in statuses)
     filters = "".join('<select class="mock-input" style="width:auto">' + "".join(f"<option>{o}</option>" for o in opts) + "</select>"
                       for opts in extra_filters)
@@ -345,10 +347,8 @@ def list_screen(*, title, active, heading, desc, new_label, kpis, statuses, extr
     body_rows = []
     for r in rows:
         href = r[0].split(chr(34))[3] if "href" in r[0] else "#"
-        body_rows.append(f'<tr><td class="app-num">{r[0]}</td>' + "".join(f"<td>{c}</td>" for c in r[1:])
-                         + f'<td style="white-space:nowrap"><a class="app-icon-link" href="#" title="Related records" aria-label="Related records">{ic("link")}</a>'
-                         f'<a class="app-icon-link" href="{href}" title="Open" aria-label="Open">{ic("eye")}</a>'
-                         f'<a class="app-icon-link app-icon-link-danger" href="#" title="Delete (System Administrator, Draft only)" aria-label="Delete">{ic("trash")}</a></td></tr>')
+        cells = f'<tr><td class="app-num">{r[0]}</td>' + "".join(f"<td>{c}</td>" for c in r[1:])
+        body_rows.append(cells + row_icons(href, any(">Draft<" in c for c in r)) + "</tr>")
     body = f"""<main class="app-page-wide">
 <div class="app-page-header">
 <div class="app-row"><div><h1 style="margin:0;font-size:24px">{heading}</h1>
@@ -372,7 +372,7 @@ def list_screen(*, title, active, heading, desc, new_label, kpis, statuses, extr
     return shell(title, active, body)
 
 
-SEVERITIES = ["Any severity", "Low", "Medium", "High", "Critical"]
+SEVERITIES = ["Any severity"] + M.SEVERITY
 OWNERS = ["Any owner", "Me"]
 
 
@@ -398,18 +398,6 @@ def ncr_list():
         rows=rows, count="Showing 1–10 of 14 open NCRs", search="Search NCR number, title, material, lot or supplier")
 
 
-QE_ROWS = [
-    ("QE-2026-00192", "Cracked bracket weld", "FG-31007 · Line 3", "Submitted", "Medium", "In-process inspection", "Kevin Jones", "09/15/2026", False, False),
-    ("QE-2026-00191", "Customer complaint: loose fasteners", "FS-0880 · Apex Industrial Systems", "Under Review", "High", "Customer complaint", "Maria Lopez", "09/14/2026", False, False),
-    ("QE-2026-00190", "Resin moisture above limit", "PL-5520 · lot PL55-0790", "Contained", "Medium", "Laboratory / test", "David Kim", "09/12/2026", True, False),
-    ("QE-2026-00189", "Paint adhesion failure on cover", "FG-20415 · Line 2", "Action Required", "Medium", "Final inspection", "Kevin Jones", "09/08/2026", False, True),
-    ("QE-2026-00188", "Spindle vibration out of limit", "Machine MC-04", "Investigation", "Low", "Equipment", "David Kim", "09/02/2026", False, False),
-    ("QE-2026-00187", "RM-1042 shafts oversize", "RM-1042 · lot RM48-9817", "Investigation", "High", "Incoming inspection", "Maria Lopez", "08/25/2026", True, True),
-    ("QE-2026-00186", "Casting porosity", "CS-2210 · lot CS22-4410", "Action Required", "Medium", "Incoming inspection", "Kevin Jones", "08/22/2026", True, False),
-    ("QE-2026-00185", "Label misprint on carton", "PK-0311 · Packaging", "Verification", "Low", "Final inspection", "Sarah Mitchell", "08/21/2026", False, False),
-    ("QE-2026-00184", "Heat-treat certificate missing", "RM-2040 · lot RM20-5530", "Investigation", "Critical", "Supplier", "Maria Lopez", "08/11/2026", True, True),
-    ("QE-2026-00183", "Scratch on cover", "FG-20415", "Draft", "Low", "In-process inspection", "Sarah Mitchell", "08/10/2026", False, False),
-]
 
 
 def qe_list():
@@ -421,47 +409,57 @@ def qe_list():
         desc="Every quality issue, from the moment it’s found to closure",
         kpis=[("Open events", "12", "3 reported this week", False), ("Awaiting review", "3", "Not yet assigned an engineer", False),
               ("Contained", "4", "Material on hold", False), ("Overdue actions", "2", "On 2 events", True)],
-        statuses=QE_STATUSES, extra_filters=[SEVERITIES, ["Any source", "Incoming inspection", "In-process inspection", "Final inspection", "Customer complaint", "Supplier", "Equipment"], OWNERS],
+        statuses=QE_STATUSES, extra_filters=[SEVERITIES, ["Any source"] + M.SOURCES, OWNERS],
         headers=["Event", "Title · what and where", "Status", "Severity", "Source", "Owner", "Detected"],
         rows=rows, count="Showing 1–10 of 12 open events", search="Search event number, title, material, lot or customer")
 
 
-MRB_ROWS = [
-    ("MRB-2026-00084", "CS22-4410 castings", "NCR-2026-00142", "Under Review", "60", "Use As Is (proposed)", "2 of 3", "Today", "Kevin Jones", False),
-    ("MRB-2026-00083", "PL55-0712 seals", "NCR-2026-00139", "Under Review", "300", "Return to Vendor (proposed)", "1 of 3", "08/28/2026", "David Kim", True),
-    ("MRB-2026-00082", "FS08-2291 fasteners", "NCR-2026-00140", "Disposition Approval", "1,200", "Sort / 100% Inspect", "3 of 3", "09/10/2026", "Maria Lopez", False),
-    ("MRB-2026-00081", "RM-1042 shafts, 160 held", "NCR-2026-00143", "Completed", "160", "Sort / 100% Inspect", "4 of 4", "08/29/2026", "Maria Lopez", False),
-    ("MRB-2026-00080", "MC77-3302 housings", "NCR-2026-00135", "Under Review", "24", "Rework (proposed)", "0 of 3", "09/18/2026", "David Kim", False),
-    ("MRB-2026-00079", "PK03-1187 cartons", "NCR-2026-00141", "Draft", "4,000", "–", "–", "–", "Sarah Mitchell", False),
-    ("MRB-2026-00077", "PL55-0650 resin", "NCR-2026-00131", "Completed", "800", "Return to Vendor", "3 of 3", "08/02/2026", "Kevin Jones", False),
-]
 
 
 def mrb_list():
-    rows = [[link(n, "mrb-workspace.html" if n == "MRB-2026-00081" else "#") + overdue(od), titled("Disposition for " + t, "From " + ncr),
-             status(st), num(q), disp, num(appr), num(due), who]
-            for n, t, ncr, st, q, disp, appr, due, who, od in MRB_ROWS]
-    return list_screen(
-        title="MRB list", active="MRB", heading="Material Review Board", new_label="New MRB",
+    ncrs = {r[0]: r for r in ROWS}
+    rows, drawers = [], []
+    for n, t, ncr, st, q, disp, appr, due, who, od in MRB_ROWS:
+        _, _, part, _, sev, lot, held = ncrs[ncr][:7]
+        opened = M.MRB_OPENED[n]
+        rows.append([link(n, "mrb-workspace.html" if n == "MRB-2026-00081" else "#") + overdue(od), link(ncr, "ncr-workspace.html" if ncr == "NCR-2026-00143" else "#"),
+                     num(part), num(lot) + (" " + HOLD if held else ""), status(st), num(q), disp, num(appr), num(opened), num(due), who])
+        drawers.append((n, grid(1, field("Severity", severity(sev)), field("Status", status(st)), field("Related NCR", num(ncr)),
+                                field("Part Number", num(part)), field("Lot", num(lot)), field("Quantity", num(q)), field("Date Opened", num(opened)))))
+    html = list_screen(
+        title="MRB list", active="MRB", heading="Material Review Boards (MRBs)", new_label="Create MRB",
         desc="Decisions on nonconforming material: what to do with it and who approved",
-        kpis=[("Total MRBs", "7", "All statuses", False), ("Under Review", "3", "Being evaluated", False),
-              ("Pending Decision", "1", "In Disposition Approval", False), ("Completed This Month", "2", "960 units dispositioned", False),
+        kpis=[("Total MRBs", "7", "All statuses", False), ("Under Review", "2", "Being evaluated", False),
+              ("Pending Decision", "2", "In Disposition Approval", False), ("Completed This Month", "2", "960 units dispositioned", False),
               ("Overdue", '<span class="app-text-danger">1</span>', "Past the due date", True)],
         statuses=MRB_STATUSES,
-        extra_filters=[["Any disposition", "Use As Is", "Rework", "Repair", "Sort / 100% Inspect", "Scrap", "Return to Vendor"], ["Any approver", "Me"]],
-        headers=["MRB", "Material · NCR", "Status", "Quantity", "Disposition", "Approvals", "Decision due", "Requested by"],
+        extra_filters=[["Any disposition"] + M.DISPOSITIONS, ["Any approver", "Me"]],
+        headers=["MRB", "Related NCR", "Part Number", "Lot", "Status", "Quantity", "Disposition", "Approvals", "Date Opened", "Decision due", "Requested by"],
         rows=rows, count="Showing 1–7 of 7 MRBs", search="Search MRB number, NCR, material or lot")
+    return with_drawer(html.replace('class="app-table"', 'class="app-table app-table-compact"'), drawers)
 
 
-CAPA_ROWS = [
-    ("CAPA-2026-00034", "Fastener torque loss at customer", "QE-2026-00191 · complaint", "Investigation", "High", "Summit Fasteners", "0 of 0", "Maria Lopez", "11/15/2026", False),
-    ("CAPA-2026-00033", "Seal hardness drift", "NCR-2026-00139", "Root Cause Identified", "High", "Delta Polymer Supply", "0 of 0", "David Kim", "11/01/2026", False),
-    ("CAPA-2026-00032", "Paint adhesion on covers", "QE-2026-00189", "Action Plan", "Medium", "Internal (Paint)", "0 of 3", "Kevin Jones", "10/20/2026", False),
-    ("CAPA-2026-00031", "Tool-wear drift on RM-1042", "NCR-2026-00143 · SCAR-2026-00024", "Implementation", "High", "ABC Precision Components", "2 of 4", "Maria Lopez", "10/30/2026", False),
-    ("CAPA-2026-00030", "Heat-treat certificates missing", "NCR-2026-00137", "Implementation", "Critical", "Keystone Alloys", "1 of 3", "Maria Lopez", "09/12/2026", True),
-    ("CAPA-2026-00029", "Weld spatter on brackets", "NCR-2026-00138", "Effectiveness Review", "Low", "Internal (Line 3)", "3 of 3", "Kevin Jones", "10/05/2026", False),
-    ("CAPA-2026-00027", "Wrong resin grade received", "NCR-2026-00131", "Closed", "Medium", "Delta Polymer Supply", "2 of 2", "Kevin Jones", "08/30/2026", False),
-]
+def with_drawer(html, drawers):
+    """The eye icon on each row opens a details drawer on the right. drawers: (record number, html), in row order."""
+    parts = html.split('title="Details" aria-label="Details"')
+    html = parts[0] + "".join(f'title="Details" aria-label="Details" data-open="{n}"' + rest for (n, _), rest in zip(drawers, parts[1:]))
+    panels = "".join(
+        f'<aside data-drawer="{n}" hidden aria-label="{n} details" class="app-card app-stack" style="position:fixed;top:0;right:0;bottom:0;width:320px;max-width:100%;z-index:20;overflow:auto">'
+        f'<div class="app-row"><h3 class="app-card-title">{n}</h3><button type="button" class="btn" data-close>{ic("x")}Close</button></div>{inner}</aside>'
+        for n, inner in drawers)
+    return html.replace("</body>", panels + DRAWER_SCRIPT + "\n</body>").replace(
+        "</head>", "<style>[hidden]{display:none!important}.app-table th,.app-table td{padding-left:4px;padding-right:4px;font-size:12px}</style></head>")
+
+
+DRAWER_SCRIPT = """<script>
+(function(){
+  function show(n){document.querySelectorAll('[data-drawer]').forEach(function(d){d.hidden = d.dataset.drawer!==n})}
+  document.querySelectorAll('[data-open]').forEach(function(a){a.addEventListener('click', function(e){e.preventDefault(); show(a.dataset.open)})});
+  document.querySelectorAll('[data-close]').forEach(function(b){b.addEventListener('click', function(){show('')})});
+})();
+</script>"""
+
+
 
 
 def capa_list():
@@ -471,11 +469,11 @@ def capa_list():
     return list_screen(
         title="CAPA list", active="CAPA", heading="Corrective and Preventive Actions", new_label="New CAPA",
         desc="Root causes being found and fixed, and checks that the fixes worked",
-        kpis=[("Open CAPAs", "6", "2 started this month", False), ("In implementation", "2", "3 of 7 actions verified", False),
-              ("Effectiveness review", "1", "Check ends 10/05/2026", False), ("Past due", "1", "CAPA-2026-00030", True)],
+        kpis=[("Open CAPAs", "7", "", False), ("In implementation", "2", "", False),
+              ("Effectiveness review", "1", "", False), ("Past due", "1", "", False)],
         statuses=CAPA_STATUSES, extra_filters=[SEVERITIES, ["Any supplier", "ABC Precision Components", "Delta Polymer Supply", "Keystone Alloys", "Summit Fasteners", "Internal"], OWNERS],
         headers=["CAPA", "Title · started from", "Status", "Severity", "Supplier / area", "Actions verified", "Owner", "Due"],
-        rows=rows, count="Showing 1–7 of 7 CAPAs", search="Search CAPA number, title, supplier or linked record")
+        rows=rows, count="Showing 1–8 of 8 CAPAs", search="Search CAPA number, title, supplier or linked record")
 
 
 # ======================================================================
@@ -492,11 +490,11 @@ def ncr_workspace():
              + '<p class="app-label" style="margin:0">The picklist shows events that don’t have an NCR yet. <strong>New event</strong> creates the Quality Event on save. Picking a Lot fills Material, Work order and Supplier.</p>') + "</div>",
         card("Nonconformance",
              grid(2, '<div class="app-panel app-panel-info"><div class="app-label">Requirement</div><div class="app-value-lg app-num">Ø 10.00 mm ± 0.20</div><div class="app-label">Drawing RM-1042 rev C</div></div>',
-                  '<div class="app-panel app-panel-danger"><div class="app-label">Actual</div><div class="app-value-lg app-num">Ø 10.48 mm</div><div class="app-label">0.28 mm over the upper limit</div></div>', cls="view-only")
+                  '<div class="app-panel app-panel-danger"><div class="app-label">Observed condition</div><div class="app-value-lg app-num">Ø 10.48 mm</div><div class="app-label">0.28 mm over the upper limit</div></div>', cls="view-only")
              + grid(2, field("Requirement", "", inp("Ø 10.00 mm ± 0.20 (drawing RM-1042 rev C)"), req=True),
-                    field("Actual condition", "", inp("Ø 10.48 mm measured on 25 of 25 samples"), req=True), cls="edit-only")
-             + grid(3, field("Defect category", "Dimensional", sel("Dimensional", ["Dimensional", "Material", "Surface", "Documentation", "Process"]), req=True),
-                    field("Defect code", "DIM-02 · Outside diameter high", sel("DIM-02 · Outside diameter high", ["DIM-01 · Outside diameter low", "DIM-02 · Outside diameter high", "DIM-05 · Runout"])),
+                    field("Observed condition", "", inp("Ø 10.48 mm measured on 25 of 25 samples"), req=True), cls="edit-only")
+             + grid(3, field("Defect category", "Dimensional", sel("Dimensional", M.DEFECT_CATEGORIES), req=True),
+                    field("Defect code", "DIM-02 · Outside diameter high", sel("DIM-02 · Outside diameter high", [f"{c} · {d}" for c, d in M.DEFECT_CODES])),
                     field("Detected by", "Sarah Mitchell, 08/25/2026 09:05"))
              + text_field("Problem description", "Incoming inspection of receipt RCPT-39471 measured the shaft outside diameter at 10.48 mm against 10.00 ± 0.20 mm. All 25 sampled units failed, so the whole supplier lot SUP-84721 (200 units) is suspect.", req=True)),
         card("Product and source",
@@ -508,8 +506,8 @@ def ncr_workspace():
              grid(3, field("Severity", severity("High")), field("Customer impact", "Yes · 40 units shipped"), field("Regulatory impact", "No"))
              + '<p class="app-label view-only" style="margin:0">From the Quality Event.</p>'),
         card("Assignment",
-             grid(4, field("Owner", None, sel("Maria Lopez", ["Maria Lopez", "Kevin Jones", "David Kim"])),
-                  field("Responsible department", "Receiving Quality", sel("Receiving Quality", ["Receiving Quality", "Machining", "Supplier Quality"])),
+             grid(4, field("Owner", None, sel("Maria Lopez", M.USERS)),
+                  field("Responsible department", "Receiving Quality", sel("Receiving Quality", M.DEPARTMENTS)),
                   field("Created by", "Sarah Mitchell"), field("Date created", num("08/25/2026")))),
         card("Follow-up required",
              grid(3, field("MRB", pill("Required", "warning")), field("SCAR", pill("Required", "warning")), field("CAPA", "To be decided"), cls="view-only")
@@ -529,14 +527,14 @@ def ncr_workspace():
         [(a, o, num(d), status(s), num(q), more_link()) for a, o, d, s, q in actions]), card_btn("Add Containment", "plus"))
     containment += card("Holds", table(
         ["Hold", "Lot", "Location", "Quantity", "Reason", "Hold date", "Status"],
-        [(link("HOLD-2026-00057"), "RM48-9817", "RM-WH-B14", num("120"), "Oversize diameter", num("08/25/2026"), status("Active")),
+        [(link("HOLD-2026-00057"), "RM48-9817", "QA-01", num("120"), "Oversize diameter", num("08/25/2026"), status("Active")),
          (link("HOLD-2026-00058"), "FG-50022", "FG-WH-A12", num("40"), "Pending customer exposure review", num("08/25/2026"), status("Active"))])
         + '<p class="app-label" style="margin:0">Each hold opens its hold record (details, release, criteria, activity).</p>',
         card_btn("Place Hold", "pause-circle"))
     containment += card("Verification of containment",
-        grid(4, field("Result", "", sel("Select result", ["Select result", "Effective", "Not effective"])), field("Verified on", "", inp("mm/dd/yyyy")),
-             field("Verified by", "", sel("Select user", ["Select user", "Kevin Jones", "Maria Lopez"])), field("Comments", "", inp("")))
-        + '<div><button class="btn btn-primary" disabled title="Fill in result, date and verified by">Save Verification</button></div>')
+        grid(4, field("Containment result", "", inp("")), field("Verification date", "", inp("mm/dd/yyyy")),
+             field("Verified by", "", sel("Select user", ["Select user"] + M.USERS)), field("Containment comments", "", inp("")))
+        + '<p class="app-label" style="margin:0">Saved with the NCR’s one Save.</p>')
     steps_rows = [("1", "Collect and review inspection data", "Kevin Jones", "08/26/2026", "08/26/2026", "Completed", "25 of 25 out of tolerance"),
                   ("2", "Review measurement equipment", "Tom Reynolds", "08/27/2026", "08/27/2026", "Completed", "Gauge calibration in spec"),
                   ("3", "Analyze supplier process records", "Sarah Mitchell", "08/29/2026", "", "In Progress", "Waiting on supplier data"),
@@ -544,15 +542,15 @@ def ncr_workspace():
     investigation = (card("Investigation",
                           text_field("Findings", "Diameter drift on all 25 samples points to the supplier's turning process; our gauges are in calibration.")
                           + text_field("Conclusion", "Preliminary: supplier tool wear. Confirm with the supplier 8D before closing the investigation."))
-                     + card("Investigation steps", table(["#", "Step", "Responsible", "Planned", "Actual", "Status", "Notes"],
+                     + card("Investigation steps", table(["#", "Description", "Owner", "Planned", "Actual", "Status", "Notes"],
                             [(n, st, who, num(pl), num(ac), status(stt), nt) for n, st, who, pl, ac, stt, nt in steps_rows]), card_btn("Add Step", "plus")))
     disposition = (card("Disposition summary",
                         grid(3, field("MRB required", pill("Yes", "warning")), field("CAPA required", "No"), field("SCAR required", pill("Yes", "warning")),
                              field("Proposed disposition", "Sort / 100% Inspect"), field("Disposition status", "MRB not requested"),
                              field("Customer exposure review", pill("Required", "danger"))))
                    + card("Disposition decision",
-                          grid(3, field("Proposed disposition", "Sort / 100% Inspect", sel("Sort / 100% Inspect", ["Use As Is", "Rework", "Repair", "Sort / 100% Inspect", "Scrap", "Return to Vendor", "Deviation / Concession", "Reclassify"]), req=True),
-                               field("Quantity", num("160")), field("Proposed by", "Maria Lopez, 08/25/2026"))
+                          grid(3, field("Proposed disposition", "Sort / 100% Inspect", sel("Sort / 100% Inspect", M.DISPOSITIONS), req=True),
+                               field("Quantity affected", num("200")))
                           + text_field("Disposition rationale", "Oversize units can't be reworked; sorting keeps the in-tolerance units. (Required for Use As Is and Deviation.)")
                           + text_field("Special instructions", "Sort with the approved 10.00 ± 0.20 mm gauge and segregate rejects. (Required for Rework.)"))
                    + card("MRB review", f"""<p class="app-text" style="margin:0">No MRB yet. MRB is required, so Submit Disposition waits for it.</p>
@@ -563,9 +561,9 @@ def ncr_workspace():
               ("08/25/2026 09:55", "Sarah Mitchell", "submitted the NCR; Kevin Jones assigned Maria Lopez"),
               ("08/25/2026 10:02", "Maria Lopez", "moved the NCR to Containment"),
               ("08/25/2026 11:15", "Robert Chen", "held FG-50022 in FG-WH-A12 (HOLD-2026-00058)")]
-    files = [("Inspection report RCPT-39471.pdf", "Inspection", "Sarah Mitchell"),
-             ("Shaft measurements.xlsx", "Measurement data", "Sarah Mitchell"),
-             ("Photo – gauge reading.jpg", "Photo", "Sarah Mitchell")]
+    files = [("Inspection report RCPT-39471.pdf", "Inspection Report", "Sarah Mitchell"),
+             ("Shaft measurements.xlsx", "Test Result", "Sarah Mitchell"),
+             ("Photo – gauge reading.jpg", "Defect Photo", "Sarah Mitchell")]
     side = "".join([
         readiness("Closure readiness", [(True, "Problem described and risk set"), (False, "Containment actions open", "2 of 4 still open"),
                                         (False, "MRB required, not requested"), (False, "Disposition not recorded"), (False, "SCAR required, not created")],
@@ -586,14 +584,14 @@ def ncr_workspace():
                (False, "Requirement and observed condition entered"), (False, "Owner and responsible department set")],
         key_fields=[("Quality Event", link("QE-2026-00187", "qe-workspace.html")), ("Material", "RM-1042 · Stainless steel shaft"),
                     ("Lot", "RM48-9817 " + HOLD + " · supplier lot SUP-84721"), ("Supplier", "ABC Precision Components"), ("Owner", "Maria Lopez"),
-                    ("Opened", num("08/25/2026")), ("Source", "Incoming inspection"), ("Containment due", num("08/29/2026"))],
+                    ("Opened", num("08/25/2026")), ("Source", "Supplier"), ("Responsible department", "Receiving Quality")],
         lifecycle=NCR_STATUSES, current=2,
         alert="<strong>40 units from this lot have shipped.</strong> FG-50021 went to Apex Industrial Systems on SH-48127. Customer notification is in progress.",
         tabs=[("overview", "Overview", "", overview), ("containment", "Containment", "4", containment),
               ("investigation", "Investigation", "", investigation),
               ("disposition", "Disposition", "", disposition), ("activity", "Activity", "6", activity(events)),
               ("attachments", "Attachments", "3", attachments(files))],
-        side=side)
+        side=side, date=M.AS_OF["ncr"], edit_note="Edit mode: the Overview, Containment, Investigation and Disposition cards switch to inputs in place, under one Save. All tabs stay available.")
 
 
 # ======================================================================
@@ -602,14 +600,17 @@ def ncr_workspace():
 def qe_workspace():
     overview = "".join([
         card("What happened",
-             grid(3, field("Event type", "Nonconforming material", sel("Nonconforming material", ["Nonconforming material", "Process deviation", "Customer complaint", "Equipment issue"]), req=True),
-                  field("Defect category", "Dimensional", sel("Dimensional", ["Dimensional", "Material", "Surface", "Documentation"])),
-                  field("Source", None, sel("Incoming inspection", ["Incoming inspection", "In-process inspection", "Final inspection", "Customer complaint", "Supplier"]), req=True)) +
+             grid(3, field("Event type", "Nonconforming material", sel("Nonconforming material", M.EVENT_TYPES), req=True),
+                  field("Defect category", "Dimensional", sel("Dimensional", M.DEFECT_CATEGORIES)),
+                  field("Source", None, sel("Supplier", M.SOURCES), req=True)) +
              text_field("Problem description", "Shaft outside diameter measured at 10.48 mm against 10.00 ± 0.20 mm on 25 of 25 samples from supplier lot SUP-84721.", req=True)),
         card("Where and when",
              grid(4, field("Detected at", "08/25/2026 09:05"), field("Detected by", "Sarah Mitchell"),
-                  field("Plant", "Plant B", sel("Plant B", ["Plant A", "Plant B"]), req=True),
-                  field("Location", "Receiving dock 2", sel("Receiving dock 2", ["Receiving dock 1", "Receiving dock 2", "Line 3"])))),
+                  field("Site", "Plant B", sel("Plant B", M.SITES), req=True),
+                  field("Inventory location", "Receiving quarantine QA-01", sel("Receiving quarantine QA-01", M.LOCATIONS)))),
+        card("Measurement", grid(4, field("Detection method", "Incoming inspection", inp("Incoming inspection")),
+             field("Specification requirement", "Ø 10.00 ± 0.20", inp("Ø 10.00 ± 0.20")), field("Actual measurement", "10.48", inp("10.48")),
+             field("Unit of measure", "mm", inp("mm")))),
         '<div class="edit-only">' + card("Product and material",
              grid(3, field("Material", None, sel("RM-1042", ["RM-1042", "RM-1043"]), req=True),
                   field("Internal lot", None, sel("RM48-9817", ["RM48-9817", "RM48-9818"]), req=True),
@@ -622,7 +623,7 @@ def qe_workspace():
         return f'<div class="app-kpi"><span class="app-kpi-label">{l}</span><span class="app-kpi-value app-num">{v}</span><span class="app-kpi-note">{n}</span></div>'
     impact = card("Impact summary", grid(4, *[kpi(*k) for k in [
                       ("Supplier lot", "SUP-84721", "ABC Precision Components"), ("Potentially affected", "200", "Whole supplier lot"),
-                      ("Remaining raw material", "120", "RM48-9817"), ("Consumed", "80", "WO-875443"),
+                      ("Remaining", "120", "RM48-9817"), ("Consumed", "80", "WO-875443"),
                       ("Finished goods", "80", "FG-50021, FG-50022"), ("Already shipped", "40", "SH-48127"),
                       ("Customer exposure", "1", "Apex Industrial Systems")]]), card_btn("Open Lot Trace", "tree-structure"))
     impact += card("Impact analysis", table(["Object type", "Identifier", "Quantity", "Current status", "Location / customer", "Quality status"],
@@ -646,7 +647,7 @@ def qe_workspace():
             ("Sort RM48-9817 with go / no-go gauge", "MRB-2026-00081", "Kevin Jones", "09/05/2026", "Verified"),
             ("Return 25 rejected units to supplier", "MRB-2026-00081", "Robert Chen", "09/12/2026", "Overdue"),
             ("Supplier 8D response", "SCAR-2026-00024", "Mark Stevens", "09/18/2026", "In Progress"),
-            ("Install tool-life counter on lathe L-4", "CAPA-2026-00031", "Mark Stevens", "09/30/2026", "In Progress")]
+            (M.TOOL_LIFE["text"], "CAPA-2026-00031", M.TOOL_LIFE["owner"], M.TOOL_LIFE["due"], M.TOOL_LIFE["status"])]
     actions_html = card("Actions across this event", table(["Action", "Record", "Owner", "Due", "Status"],
                         [(a, link(r), o, num(d), status(s)) for a, r, o, d, s in acts]), card_btn("Add Action", "plus"))
     events = [("08/25/2026 09:05", "Sarah Mitchell", "created this event from incoming inspection"),
@@ -677,16 +678,42 @@ def qe_workspace():
                (False, "Lot required for lot-controlled material"), (False, "Critical severity needs an impact explanation")],
         key_fields=[("Material", "RM-1042 · Stainless steel shaft"), ("Lot", "RM48-9817 " + HOLD + " · supplier lot SUP-84721"),
                     ("Supplier", "ABC Precision Components"), ("Owner", "Maria Lopez"), ("Detected", num("08/25/2026")),
-                    ("Source", "Incoming inspection"), ("Customer", "Apex Industrial Systems"), ("Age", "21 days")],
+                    ("Source", "Supplier"), ("Due date", num("09/01/2026")), ("Age", "21 days")],
         lifecycle=QE_STATUSES, current=4,
         alert="<strong>1 action is overdue.</strong> Return 25 rejected units to supplier (MRB-2026-00081) was due 09/12/2026.",
         tabs=[("overview", "Overview", "", overview), ("impact", "Impact", "", impact), ("containment", "Containment", "3", containment),
               ("actions", "Actions", "5", actions_html),
               ("activity", "Activity", "6", activity(events)),
-              ("attachments", "Attachments", "3", attachments([("Inspection report RCPT-39471.pdf", "Inspection", "Sarah Mitchell"),
-                                                                ("Photo – gauge reading.jpg", "Photo", "Sarah Mitchell"),
-                                                                ("Customer notice Apex.pdf", "Customer", "Maria Lopez")]))],
-        side=side)
+              ("attachments", "Attachments", "3", attachments([("Inspection report RCPT-39471.pdf", "Inspection Report", "Sarah Mitchell"),
+                                                                ("Photo – gauge reading.jpg", "Defect Photo", "Sarah Mitchell"),
+                                                                ("Customer notice Apex.pdf", "Document", "Maria Lopez")]))],
+        side=side, date=M.AS_OF["qe"])
+
+
+# ======================================================================
+# Complete MRB popup (opened by Disposition Approved)
+# ======================================================================
+MRB_TOGGLE = ('<button type="button" class="btn" onclick="document.getElementById(\'complete-popup\').hidden=false">'
+              'Preview Complete MRB popup</button>')
+
+
+def complete_popup():
+    shut = "document.getElementById('complete-popup').hidden=true"
+
+    def entry(label, control, req=True):
+        star = ' <span class="req">*</span>' if req else ""
+        return f'<div class="app-field app-field-stack"><span class="app-label">{label}{star}</span>{control}</div>'
+
+    return ('<div id="complete-popup" hidden style="position:fixed;inset:0;z-index:20;background:rgba(0,0,0,.45);overflow:auto;padding:40px 16px">'
+            '<div role="dialog" aria-label="Complete MRB" class="app-card app-card-lg app-stack" style="max-width:520px;margin:0 auto">'
+            '<h3 class="app-card-title">Complete MRB</h3>'
+            '<p class="mock-note" style="margin:0">Opens from Disposition Approved, once every approval is in and the dispositions total the quantity on hold.</p>'
+            + entry("Special instructions", ta("Check every unit with the 10.00 ± 0.20 mm go / no-go gauge."), req=False)
+            + entry("Responsible person", sel("Maria Lopez", M.USERS))
+            + entry("Due date", inp("08/29/2026"))
+            + '<p class="app-label" style="margin:0">Save creates an Action on the MRB for the responsible person, saves the special instructions and completes the MRB.</p>'
+            f'<div class="app-actions"><button type="button" class="btn" onclick="{shut}">{ic("x")}Cancel</button>'
+            f'<button type="button" class="btn btn-primary" onclick="{shut}">{ic("floppy-disk")}Save</button></div></div></div>')
 
 
 # ======================================================================
@@ -696,22 +723,23 @@ def mrb_workspace():
     summary = card("Summary", grid(4, field("Part", "RM-1042 · Stainless steel shaft"), field("Lot", "RM48-9817 " + HOLD),
                                     field("Severity", severity("High")), field("Quantity on hold", num("160")),
                                     field("Defect", "Outside diameter high (DIM-02)"), field("Inventory location", "QA-01, FG-WH-A12"),
-                                    field("Customer exposure", "1 customer · 40 units shipped"), field("Estimated inventory value", num("$8,400"))))
+                                    field("Customer exposure", "1 customer · 40 units shipped")))
     evid = card("Evidence", grid(2, '<div class="app-panel app-panel-info"><div class="app-label">Specification</div><div class="app-value-lg app-num">Ø 10.00 mm ± 0.20</div></div>',
                                  '<div class="app-panel app-panel-danger"><div class="app-label">Inspection measurement</div><div class="app-value-lg app-num">Ø 10.48 mm</div></div>')
                 + grid(2, field("NCR", link("NCR-2026-00143", "ncr-workspace.html") + " · shaft diameter out of tolerance"),
                        field("Trace impact", "80 consumed · 40 shipped · 1 customer")),
                 card_btn("Open Lot Trace", "tree-structure"))
-    lines = card("Dispositions", table(
-        ["Lot", "Location", "Quantity", "Disposition", "Rejects go to"],
-        [("RM48-9817 " + HOLD, "Receiving quarantine QA-01", num("120"),
-          f'<span class="view-only">Sort / 100% Inspect</span><span class="edit-only">{sel("Sort / 100% Inspect", ["Use As Is", "Rework", "Repair", "Sort / 100% Inspect", "Scrap", "Return to Vendor"])}</span>',
-          "Return to Vendor"),
-         ("FG-50022 " + HOLD, "FG-WH-A12", num("40"),
-          f'<span class="view-only">Sort / 100% Inspect</span><span class="edit-only">{sel("Sort / 100% Inspect", ["Use As Is", "Rework", "Sort / 100% Inspect", "Scrap"])}</span>',
-          "Scrap")]))
+    def dispo(kind, qty, comment):
+        return (f'<span class="view-only">{kind}</span><span class="edit-only">{sel(kind, M.DISPOSITIONS)}</span>',
+                f'<span class="view-only app-num">{qty}</span><span class="edit-only">{inp(qty)}</span>', "Maria Lopez", num("08/27/2026"),
+                f'<span class="view-only">{comment}</span><span class="edit-only">{inp(comment)}</span>')
+    lines = card("Dispositions", table(["Disposition type", "Quantity", "Disposition by", "Disposition date", "Comments"],
+                 [dispo("Sort / 100% Inspect", "135", "Units in tolerance are released"),
+                  dispo("Return to Vendor", "25", "Rejects go back against PO-448712")])
+                 + '<p class="app-label" style="margin:0">Total <strong class="app-num">160 of 160</strong> held. Rejects from a sort are their own row.</p>',
+                 card_btn("Add Disposition", "plus"))
     proposal = card("Proposed disposition",
-                    grid(4, field("Proposed disposition", "Sort / 100% Inspect", sel("Sort / 100% Inspect", ["Use As Is", "Rework", "Repair", "Sort / 100% Inspect", "Scrap", "Return to Vendor"]), req=True),
+                    grid(4, field("Proposed disposition", "Sort / 100% Inspect", sel("Sort / 100% Inspect", M.DISPOSITIONS), req=True),
                          field("Proposed by", "Maria Lopez, 08/27/2026"), field("Quantity", num("160")),
                          field("Estimated cost", num("$1,840"), inp("1840")))
                     + grid(2, field("Meeting date", num("08/28/2026"), inp("08/28/2026")), field("Due date", num("08/29/2026"), inp("08/29/2026")))
@@ -739,9 +767,9 @@ def mrb_workspace():
               ("08/28/2026 10:12", "David Kim", "approved"),
               ("08/28/2026 11:40", "Robert Chen", "requested information: sort hours on second shift")]
     side = "".join([
-        readiness("Completion readiness", [(True, "Disposition and instructions recorded"), (True, "Quantities match the NCR (160 held)"),
-                                           (False, "Approvals", "1 of 4 in"), (False, "Information requested by Robert Chen")],
-                  "Disposition Approved becomes available when every approver has approved (BR-007)."),
+        readiness("Completion readiness", [(True, "At least one disposition recorded"), (True, "Dispositions total the quantity on hold", "160 of 160"),
+                                           (False, "Approvals", "1 of 4 in · information requested by Robert Chen"), (False, "Disposition actions completed or verified")],
+                  "Disposition Approved needs every approval (BR-007) and a disposition total equal to the quantity on hold. It opens the Complete MRB popup."),
         related([("NCR-2026-00143", "NCR", "Containment"), ("QE-2026-00187", "Quality Event", "Contained"),
                  ("HOLD-2026-00057", "Hold · RM48-9817", "Active"), ("HOLD-2026-00058", "Hold · FG-50022", "Active")]),
         assistant("160 held shafts are 0.28 mm oversize at worst. The proposal sorts them all and returns rejects to the supplier.",
@@ -762,9 +790,32 @@ def mrb_workspace():
         lifecycle=MRB_STATUSES, current=2, alert="",
         tabs=[("overview", "Overview", "", overview), ("approvals", "Approvals", "4", approvals), ("actions", "Actions", "1", mrb_actions),
               ("activity", "Activity", "5", activity(events)),
-              ("attachments", "Attachments", "2", attachments([("Sort plan.pdf", "Instructions", "Maria Lopez"),
-                                                                ("Shaft measurements.xlsx", "Measurement data", "Sarah Mitchell")]))],
-        side=side)
+              ("attachments", "Attachments", "2", attachments([("Sort plan.pdf", "Document", "Maria Lopez"),
+                                                                ("Shaft measurements.xlsx", "Test Result", "Sarah Mitchell")]))],
+        side=side, date=M.AS_OF["mrb"], mockbar=MRB_TOGGLE, popup=complete_popup())
+
+
+# ======================================================================
+# CAPA Close popup (there is no Close tab)
+# ======================================================================
+CLOSE_TOGGLE = ('<button type="button" class="btn" onclick="document.getElementById(\'close-popup\').hidden=false">'
+                'Preview Close popup</button>')
+
+
+def close_popup():
+    shut = "document.getElementById('close-popup').hidden=true"
+    checks = ["Problem statement, business impact and scope are filled in", "Root cause, escape point and investigation summary confirmed",
+              "Corrective actions verified", "At least one effectiveness criterion defined and measured", "Effectiveness result is Effective"]
+    return (f'<div id="close-popup" hidden style="position:fixed;inset:0;z-index:20;background:rgba(0,0,0,.45);overflow:auto;padding:40px 16px">'
+            f'<div role="dialog" aria-label="Close CAPA" class="app-card app-card-lg app-stack" style="max-width:520px;margin:0 auto">'
+            f'<h3 class="app-card-title">Close CAPA</h3>'
+            '<p class="mock-note" style="margin:0">Shown as it opens once every closure readiness item is met.</p>'
+            '<div class="app-list-stack">' + "".join(ready(True, c) for c in checks) + "</div>"
+            '<div class="app-field app-field-stack"><span class="app-label">Closure summary <span class="req">*</span></span>'
+            '<textarea class="mock-input" rows="3"></textarea><span class="app-label">Saved as a Comment on the CAPA.</span></div>'
+            + grid(2, field("Closed by", "Maria Lopez"), field("Closed on", num(M.TODAY)))
+            + f'<div class="app-actions"><button type="button" class="btn" onclick="{shut}">{ic("x")}Cancel</button>'
+              f'<button type="button" class="btn btn-primary" onclick="{shut}">{ic("check")}Close CAPA</button></div></div></div>')
 
 
 # ======================================================================
@@ -773,14 +824,17 @@ def mrb_workspace():
 def capa_workspace():
     overview = "".join([
         card("Problem",
-             text_field("Problem statement", "RM-1042 shafts from ABC Precision Components arrived 0.28 mm oversize (lot SUP-84721). A similar NCR on the same part in 03/2025 makes this a repeat.", req=True)
+             grid(2, field("Title", None, inp("Stop tool-wear drift on RM-1042 at ABC Precision Components"), req=True),
+                  field("Description", None, inp("Repeat oversize defect on supplier turned shafts")))
+             + text_field("Problem statement", "RM-1042 shafts from ABC Precision Components arrived 0.28 mm oversize (lot SUP-84721). A similar NCR on the same part in 03/2025 makes this a repeat.", req=True)
              + grid(2, text_field("Scope", "RM-1042 and the other turned parts ABC Precision makes on lathe L-4 (RM-1043, RM-1050)."),
                     text_field("Business impact", "40 units shipped to a customer, 25 rejected, 6 hours of line downtime on Line 3."))),
         card("Classification",
-             grid(4, field("Category", "Corrective", sel("Corrective", ["Corrective", "Preventive"]), req=True),
-                  field("Source", "NCR"), field("Priority", pill("High", "warning"), sel("High", ["Low", "Medium", "High", "Critical"])),
-                  field("Severity", severity("High"), sel("High", ["Low", "Medium", "High", "Critical"])),
-                  field("Department", "Supplier Quality", sel("Supplier Quality", ["Supplier Quality", "Receiving Quality", "Machining"])),
+             grid(4, field("Category", "Corrective", sel("Corrective", M.CAPA_CATEGORIES), req=True),
+                  field("Source", "NCR"), field("Priority", pill("High", "warning"), sel("High", M.PRIORITY)),
+                  field("Severity", severity("High"), sel("High", M.SEVERITY)),
+                  field("Department", "Supplier Quality", sel("Supplier Quality", M.DEPARTMENTS)),
+                  field("Owner", None, sel("Maria Lopez", M.USERS)), field("Target completion", None, inp(M.CAPA_31_DUE)),
                   field("Review period", "60 days", inp("60")), field("Created by", "Maria Lopez"), field("Created", num("09/02/2026")))),
         card("Scope",
              grid(4, field("Part / material", "RM-1042"), field("Supplier", "ABC Precision Components"), field("Supplier lot", "SUP-84721"),
@@ -798,30 +852,31 @@ def capa_workspace():
             "Why by hand? Lathe L-4 has no tool-life counter.",
             "Why no counter? The supplier’s control plan doesn’t require one for turned parts."]
     root = card("Root cause",
-             grid(2, field("Root cause category", "Supplier", sel("Supplier", ["People", "Machine", "Method", "Material", "Measurement", "Environment", "Supplier", "Design", "Documentation", "Training", "System"]), req=True),
-                  field("Analysis method", "5 Whys", sel("5 Whys", ["5 Whys", "Fishbone", "Fault Tree", "8D", "Other"])))
-             + text_field("Confirmed root cause", "The supplier tracked cutting-tool life by hand, so tool wear on lathe L-4 went unnoticed and the diameter drifted oversize.", req=True)
+             grid(2, field("Root cause category", "Supplier", sel("Supplier", M.ROOT_CAUSE_CATEGORIES), req=True),
+                  field("Analysis method", "5 Whys", sel("5 Whys", M.ANALYSIS_METHODS)))
+             + text_field("Statement", "The supplier tracked cutting-tool life by hand, so tool wear on lathe L-4 went unnoticed and the diameter drifted oversize.", req=True)
              + text_field("Escape point", "Final inspection at the supplier sampled 1 part in 50, too few to catch the drift.", req=True)
              + text_field("Investigation summary", "Supplier data for lot SUP-84721 shows diameter rising across the run with no tool change logged.", req=True)
              + '<p class="app-label" style="margin:0">' + pill("Confirmed", "success") + ' by Maria Lopez, 09/09/2026</p>') + card("5 Whys", '<div class="app-list-stack">' + "".join(
         f'<div class="app-list-row"><span class="app-pill app-pill-info">{i}</span><span class="app-text" style="flex:1">{escape(w)}</span></div>'
         for i, w in enumerate(whys, 1)) + "</div>", card_btn("Add Why", "plus"))
-    acts = [("CA-001", "Install tool-life counter on lathe L-4", "Mark Stevens (supplier)", "High", "09/10/2026", "Verified", "09/09/2026", "Sarah Mitchell, 09/12/2026"),
-            ("CA-002", "Update control plan: change tool every 400 parts", "Mark Stevens (supplier)", "High", "09/10/2026", "Verified", "09/10/2026", "Sarah Mitchell, 09/12/2026"),
-            ("CA-003", "Raise final inspection sampling to 1 in 10 for OD", "Mark Stevens (supplier)", "Medium", "09/14/2026", "Completed", "09/14/2026", ""),
-            ("CA-004", "Exclude RM-1042 from skip-lot for the next 3 lots", "Sarah Mitchell", "Medium", "09/20/2026", "In Progress", "", "")]
-    actions_html = card("Actions", table(["#", "Action", "Owner", "Priority", "Due", "Status", "Completed", "Verified", ""],
+    t = M.TOOL_LIFE
+    acts = [("ACT-2026-00131", t["text"], t["owner"] + " (supplier)", "High", t["due"], t["status"], t["completed"], t["verified"]),
+            ("ACT-2026-00132", "Update control plan: change tool every 400 parts", "Mark Stevens (supplier)", "High", "09/10/2026", "Verified", "09/10/2026", "Sarah Mitchell, 09/12/2026"),
+            ("ACT-2026-00133", "Raise final inspection sampling to 1 in 10 for OD", "Mark Stevens (supplier)", "Medium", "09/14/2026", "Completed", "09/14/2026", ""),
+            ("ACT-2026-00134", "Exclude RM-1042 from skip-lot for the next 3 lots", "Sarah Mitchell", "Medium", "09/20/2026", "In Progress", "", "")]
+    actions_html = card("Actions", table(["ID", "Action", "Owner", "Priority", "Due", "Status", "Completed", "Verified", ""],
                         [(link(i), a, o, pill(pr, "warning") if pr == "High" else pr, num(d), status(st), num(c), v, more_link()) for i, a, o, pr, d, st, c, v in acts]),
                         card_btn("Add Action", "plus"))
-    radios = "".join(f'<label class="app-check"><input type="radio" name="eff"> {r}</label>' for r in ["Effective", "Partially Effective", "Not Effective"])
+    radios = "".join(f'<label class="app-check"><input type="radio" name="eff"> {r}</label>' for r in M.RESULTS)
     effect = card("Effectiveness review",
-                  grid(4, field("Review period", "60 days", inp("60")), field("Verification date", "", inp("mm/dd/yyyy")),
-                       field("Reviewer", "Kevin Jones", sel("Kevin Jones", ["Kevin Jones", "Maria Lopez"])),
+                  grid(4, field("Review period", "60 days", inp("60")), field("Effectiveness verified date", "", inp("mm/dd/yyyy")),
+                       field("Effectiveness reviewer", "Kevin Jones", sel("Kevin Jones", M.USERS)),
                        field("Result", "Not set yet", radios))
                   + '<p class="app-label" style="margin:0">Review period starts when every action is verified. Close CAPA needs <strong>Effective</strong>; <strong>Not Effective</strong> moves the CAPA to Reopened, then back to Investigation.</p>')
-    effect += card("Effectiveness criteria", table(["#", "Criterion", "Measurement method", "Baseline", "Current result", "Target", "Status", "Comments"],
-                   [("1", "Dimensional NCRs on RM-1042", "NCR log, next 3 supplier lots", "2 in 6 months", "0", "0", status("Monitoring"), "1 of 3 lots received"),
-                    ("2", "OD Cpk at supplier final inspection", "Supplier SPC data", "0.82", "–", "≥ 1.33", status("Pending"), "")]),
+    effect += card("Effectiveness criteria", table(["#", "Criterion", "Measurement method", "Baseline", "Result", "Target", "Status", "Comments", "Checked"],
+                   [("1", "Dimensional NCRs on RM-1042", "NCR log, next 3 supplier lots", "2 in 6 months", "0", "0", status("Monitoring"), "1 of 3 lots received", "Kevin Jones " + num("09/14/2026")),
+                    ("2", "OD Cpk at supplier final inspection", "Supplier SPC data", "0.82", "–", "≥ 1.33", status("Pending"), "", "")]),
                    card_btn("Add Criterion", "plus"))
     events = [("09/02/2026 08:45", "Maria Lopez", "created this CAPA from NCR-2026-00143 on the assistant’s suggestion"),
               ("09/09/2026 16:20", "Maria Lopez", "confirmed the root cause and escape point"),
@@ -829,7 +884,7 @@ def capa_workspace():
               ("09/10/2026 09:00", "Kevin Jones", "completed the implementation review; moved to Implementation"),
               ("09/12/2026 15:30", "Sarah Mitchell", "verified 2 supplier actions with photos from ABC Precision")]
     side = "".join([
-        readiness("Closure readiness", [(True, "Root cause, escape point and investigation summary confirmed"), (False, "Corrective actions verified", "2 of 4"),
+        readiness("Closure readiness", [(True, "Problem statement, business impact and scope are filled in"), (True, "Root cause, escape point and investigation summary confirmed"), (False, "Corrective actions verified", "2 of 4"),
                                         (False, "Effectiveness criteria measured", "1 of 2 being monitored"), (False, "Effectiveness result is Effective")],
                   "Close CAPA opens the Close popup once every item is met (BR-008, BR-009)."),
         related([("QE-2026-00187", "Quality Event", "Investigation"), ("NCR-2026-00143", "NCR", "Closed"),
@@ -840,7 +895,7 @@ def capa_workspace():
     return workspace(
         title="CAPA Workspace", active="CAPA", back=("CAPA", "capa-list.html"), kind="CAPA",
         number="CAPA-2026-00031", pills=status("Implementation") + pill("High priority", "warning"), subtitle="Stop tool-wear drift on RM-1042 at ABC Precision Components",
-        primary=("Effectiveness Review", "arrow-right", "Available when all 4 actions are verified"),
+        primary=("Start Effectiveness Review", "arrow-right", "Available when all 4 actions are verified"),
         actions=[("Edit", "pencil-simple"), ("Add Action", "plus"), ("Send Reminder", "bell")],
         more="Link Quality Event, Find Similar Events, Export PDF, Copy Link",
         submit=("Begin Investigation", "arrow-right"),
@@ -848,22 +903,22 @@ def capa_workspace():
                (False, "Owner and target completion date")],
         key_fields=[("Quality Event", link("QE-2026-00187", "qe-workspace.html")), ("NCR", link("NCR-2026-00143", "ncr-workspace.html")),
                     ("SCAR", link("SCAR-2026-00024", "scar-workspace.html")), ("Supplier", "ABC Precision Components"), ("Owner", "Maria Lopez"),
-                    ("Opened", num("09/02/2026")), ("Target completion", num("10/30/2026")), ("Source", "NCR")],
+                    ("Opened", num("09/02/2026")), ("Target completion", num(M.CAPA_31_DUE)), ("Source", "NCR")],
         lifecycle=CAPA_STATUSES, current=4, alert="",
         tabs=[("overview", "Overview", "", overview), ("root", "Root cause", "", root), ("actions", "Actions", "4", actions_html),
               ("effectiveness", "Effectiveness", "", effect), ("activity", "Activity", "5", activity(events)),
-              ("attachments", "Attachments", "2", attachments([("Tool-life counter photo.jpg", "Evidence", "Mark Stevens"),
-                                                                ("Control plan rev F.pdf", "Evidence", "Mark Stevens")]))],
-        side=side)
+              ("attachments", "Attachments", "2", attachments([("Tool-life counter photo.jpg", "Defect Photo", "Mark Stevens"),
+                                                                ("Control plan rev F.pdf", "Document", "Mark Stevens")]))],
+        side=side, date=M.AS_OF["capa"], mockbar=CLOSE_TOGGLE, popup=close_popup(), edit_note="Edit mode: the Overview, Root Cause and Effectiveness cards switch to inputs in place, under one Save. All tabs stay available; Actions, Activity and Attachments don’t change. Status doesn’t change on Save: the workflow buttons move it and check the gates.")
 
 
 # ======================================================================
 # Home dashboard and sign-in
 # ======================================================================
 MODULES = [("warning", "Quality Events", "Record an issue in about a minute and follow it to closure.", "12 open", "qe-list.html"),
-           ("file-x", "NCR &amp; MRB", "Document nonconformances, contain them and decide the disposition.", "14 NCRs · 3 MRBs", "ncr-list.html"),
-           ("shield-check", "CAPA &amp; SCAR", "Find root causes, fix them with suppliers and check the fix worked.", "6 CAPAs · 4 SCARs", "capa-list.html"),
-           ("tree-structure", "Lot Trace", "See where a lot came from, where it went and who received it.", "2 lots on hold", "lot-trace.html")]
+           ("file-x", "NCR &amp; MRB", "Document nonconformances, contain them and decide the disposition.", "14 NCRs · 5 MRBs", "ncr-list.html"),
+           ("shield-check", "CAPA &amp; SCAR", "Find root causes, fix them with suppliers and check the fix worked.", "7 CAPAs · 4 SCARs", "capa-list.html"),
+           ("tree-structure", "Lot Trace", "See where a lot came from, where it went and who received it.", "4 lots on hold", "lot-trace.html")]
 
 
 def module_cards():
@@ -875,7 +930,7 @@ def module_cards():
 def home():
     counts = [("Open events", "12"), ("Contained", "4"), ("Awaiting approval", "3"), ("Overdue actions", "2")]
     count_html = "".join(f'<div class="app-kpi"><span class="app-kpi-label">{l}</span><span class="app-kpi-value app-num">{v}</span></div>' for l, v in counts)
-    mine = [("Approve", link("MRB-2026-00084"), "Disposition for CS22-4410 castings", "Today", "Pending"),
+    mine = [("Approve", link("MRB-2026-00084"), "Disposition for CS22-4410 castings", "09/17/2026", "Pending"),
             ("Review", link("SCAR-2026-00024", "scar-workspace.html"), "8D response from ABC Precision Components", "09/18/2026", "Manufacturer Review"),
             ("Verify", link("CAPA-2026-00031", "capa-workspace.html"), "Raise final inspection sampling to 1 in 10", "09/16/2026", "Completed"),
             ("Follow up", link("MRB-2026-00081", "mrb-workspace.html"), "Return 25 rejected units to supplier", "09/12/2026", "Overdue")]
@@ -889,14 +944,14 @@ def home():
                        [(e if e.startswith("<") else link(e), t, status(s), severity(v), o, num(d)) for e, t, s, v, o, d in recent]))
     attention = card("Needs attention", '<div class="app-list-stack">' + "".join([
         f'<div class="app-list-row"><span class="app-icon-warn">{ic("clock")}</span><span>2 actions overdue<br><span class="app-label">Oldest 3 days, on MRB-2026-00081</span></span></div>',
-        f'<div class="app-list-row">{HOLD}<span>2 lots on hold<br><span class="app-label">RM48-9817, CS22-4410</span></span></div>',
+        f'<div class="app-list-row">{HOLD}<span>4 lots on hold<br><span class="app-label">RM48-9817, CS22-4410, RM20-5530, PL55-0790</span></span></div>',
         f'<div class="app-list-row">{pill("Critical", "danger")}<span>1 critical NCR<br><span class="app-label">NCR-2026-00137 · heat-treat certificate missing</span></span></div>',
         f'<div class="app-list-row">{pill("CUSTOMER", "warning")}<span>1 customer exposed<br><span class="app-label">Apex Industrial Systems · FG-50021</span></span></div>',
     ]) + "</div>")
     body = f"""<main class="app-page-wide app-stack" style="gap:16px">
 <section class="app-hero">
 <div class="app-stack" style="gap:6px;max-width:560px">
-<span class="app-label">Tuesday, 09/15/2026</span>
+<span class="app-label">Tuesday, {M.TODAY}</span>
 <h1 class="app-hero-title">Good morning, Maria. <span class="app-hero-accent">4 things need you today.</span></h1>
 <span class="app-text">Contain quality issues fast, trace affected material and fix root causes, from one place.</span>
 <span class="app-row" style="margin-top:6px"><button class="btn btn-primary">{ic("plus")}New Quality Event</button><button class="btn">{ic("tree-structure")}Open Lot Trace</button></span>

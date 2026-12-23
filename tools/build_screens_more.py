@@ -17,6 +17,7 @@ build_screens.py also writes are left as they are. Edit this script, then run:
 from html import escape
 
 import build_screens as b
+import mock_data as M
 from build_screens import (APP, DOCS, ROOT, HOLD, SCAR_STATUSES, QE_STATUSES, activity, assistant, attachments, card,
                            card_btn, field, grid, ic, inp, link, more_link, num, page, pill, readiness, related, sel,
                            severity, shell, status, steps, table, ta, text_field, workspace)
@@ -47,47 +48,6 @@ def tabs_bar(tabs):
 
 def panel(key, html, first=False):
     return f'<div data-panel="{key}" class="app-stack"{"" if first else " hidden"}>{html}</div>'
-
-
-def row_icons(open_href="#", draft=False):
-    out = (f'<a class="app-icon-link" href="#" title="Related records" aria-label="Related records">{ic("link")}</a>'
-           f'<a class="app-icon-link" href="{open_href}" title="Details" aria-label="Details">{ic("eye")}</a>')
-    if draft:
-        out += f'<a class="app-icon-link app-icon-link-danger" href="#" title="Delete (System Administrator, Draft only)" aria-label="Delete">{ic("trash")}</a>'
-    return f'<td style="white-space:nowrap">{out}</td>'
-
-
-def list_screen(*, title, active, heading, desc, new_label, kpis, statuses, extra_filters, headers, rows, count, search):
-    """Same list template as build_screens.list_screen, with the current row actions: Details on every row,
-    Delete only on Draft rows. kpis: (label, value). rows: lists of cell html; the first cell holds the record link."""
-    kpi_html = "".join(f'<a class="app-kpi" href="#"><span class="app-kpi-label">{l}</span><span class="app-kpi-value app-num">{v}</span></a>'
-                       for l, v in kpis)
-    options = "".join(f"<option>{st}</option>" for st in statuses)
-    filters = "".join('<select class="mock-input" style="width:auto">' + "".join(f"<option>{o}</option>" for o in opts) + "</select>"
-                      for opts in extra_filters)
-    head = "".join(f"<th>{h}</th>" for h in headers) + '<th><span class="app-label">Actions</span></th>'
-    body_rows = []
-    for r in rows:
-        href = r[0].split(chr(34))[3] if "href" in r[0] else "#"
-        draft = any(">Draft<" in c for c in r)
-        body_rows.append(f'<tr><td class="app-num">{r[0]}</td>' + "".join(f"<td>{c}</td>" for c in r[1:]) + row_icons(href, draft) + "</tr>")
-    body = f"""<main class="app-page-wide">
-{page_header(heading, desc, f'<button class="btn">{ic("download-simple")}Export</button><button class="btn btn-primary">{ic("plus")}{new_label}</button>')}
-<div class="app-stack">
-<div class="app-grid app-cols-4">{kpi_html}</div>
-<div class="app-card app-card-sm app-stack">
-<div class="app-row">
-<input class="mock-input" style="flex:1 1 260px;width:auto" placeholder="{search}">
-<select class="mock-input" style="width:auto"><option>All open statuses</option>{options}</select>
-{filters}
-<button class="btn">{ic("funnel")}More filters</button>
-</div>
-<div style="overflow-x:auto"><table class="app-table"><thead><tr>{head}</tr></thead><tbody>{"".join(body_rows)}</tbody></table></div>
-<div class="app-row"><span class="app-label">{count}</span><span class="app-actions"><button class="btn" disabled>Previous</button><button class="btn">Next</button></span></div>
-</div>
-</div>
-</main>"""
-    return shell(title, active, body)
 
 
 def as_user(html, name, role, initials):
@@ -121,19 +81,20 @@ def qe_create():
         return f'<label class="app-check"><input type="checkbox"{" checked" if on else ""}> {label}</label>'
 
     what = card("What happened", grid(3,
-        f("Event type", sel("Nonconforming material", ["Nonconforming material", "Process deviation", "Customer complaint", "Equipment issue"]), True),
-        f("Defect category", sel("Dimensional", ["Dimensional", "Material", "Surface", "Documentation"])),
-        f("Source", sel("Incoming inspection", ["Incoming inspection", "In-process inspection", "Final inspection", "Customer complaint", "Supplier"]), True))
+        f("Event type", sel("Nonconforming material", M.EVENT_TYPES), True),
+        f("Defect category", sel("Dimensional", M.DEFECT_CATEGORIES)),
+        f("Source", sel("Supplier", M.SOURCES), True))
         + f("Problem title", inp("RM-1042 shafts oversize at incoming inspection"), True)
         + f("Problem description", ta("Shaft outside diameter measured at 10.48 mm against 10.00 ± 0.20 mm on 25 of 25 samples from supplier lot SUP-84721."), True))
     where = card("Where and when", grid(4,
         field("Detected at", "08/25/2026 09:05", None), field("Detected by", "Sarah Mitchell", None),
-        f("Plant", sel("Plant B", ["Plant A", "Plant B"]), True),
-        f("Location", sel("Receiving dock 2", ["Receiving dock 1", "Receiving dock 2", "Line 3"])))
+        f("Site", sel("Plant B", M.SITES), True),
+        f("Inventory location", sel("Receiving quarantine QA-01", M.LOCATIONS)))
+        + grid(4, f("Detection method", inp("Incoming inspection")))
         + '<p class="app-label new-only" style="margin:0">Detected at and detected by start as now and you; they are set by the system once the event is saved.</p>')
     material = card("Product and material", grid(3,
         f("Material", sel("RM-1042", ["RM-1042", "RM-1043"]), True),
-        f("Internal lot", sel("RM48-9817", ["RM48-9817", "RM48-9818"]), True),
+        f("Lot", sel("RM48-9817", ["RM48-9817", "RM48-9818"]), True),
         f("Supplier lot", inp("SUP-84721")),
         field("Supplier", "ABC Precision Components", None), field("Work order", "WO-875443", None), field("Purchase order", "PO-448712", None))
         + '<p class="app-label" style="margin:0">Picking a lot fills the material, supplier and work order. Material and lot are required for product events (BR-003, BR-004).</p>')
@@ -141,12 +102,13 @@ def qe_create():
     immediate = card("Immediate actions", f("What was done at the time", ta("Lot RM48-9817 tagged and moved to quarantine QA-01. Line 3 told not to issue RM-1042 from this lot."))
                      + '<div class="app-row">' + chk("Quarantine material", True) + chk("Perform 100% inspection") + "</div>")
     more = f"""<div id="more-details" hidden class="app-stack">
-{card("Risk", grid(4, f("Severity", sel("High", ["Low", "Medium", "High", "Critical"]), True), f("Probability", sel("Likely", ["Rare", "Possible", "Likely"])),
-                    f("Detectability", sel("Detected at receipt", ["Detected at receipt", "Detected in process", "Detected by customer"])), field("Risk score", "–", None)))}
+{card("Risk", grid(4, f("Severity", sel("High", M.SEVERITY), True), f("Probability", sel("3", ["1", "2", "3", "4", "5"])),
+                    f("Detectability", sel("2", ["1", "2", "3", "4", "5"])), field("Risk score", "Set by the app", None))
+                   + '<p class="app-label" style="margin:0">Risk score is Severity × Probability × Detectability.</p>')}
 {card("Impact", grid(3, f("Customer impacted", '<span class="app-row">' + chk("Yes", True) + "</span>"), f("Safety impacted", '<span class="app-row">' + chk("Yes") + "</span>"),
                        f("Regulatory impacted", '<span class="app-row">' + chk("Yes") + "</span>"))
                  + f("Customer impact notes", ta("40 units shipped to Apex Industrial Systems on SH-48127.")))}
-{card("Assignment", grid(2, f("Owner", sel("Maria Lopez", ["Maria Lopez", "Kevin Jones", "David Kim"])), f("Due date", inp("09/01/2026"))))}
+{card("Assignment", grid(2, f("Owner", sel("Maria Lopez", M.USERS)), f("Due date", inp("09/01/2026"))))}
 </div>"""
     more_btn = (f'<button class="btn" id="more-toggle" type="button">{ic("caret-down")}Add risk, impact and assignment</button>')
     evidence = b.evidence().replace('class="new-only"', "")
@@ -158,7 +120,7 @@ def qe_create():
 <span><span class="app-label">First actions</span> Quarantine the lot, place a hold, notify the customer</span>
 <span class="app-row"><button class="btn">""" + ic("check") + """Accept</button><button class="btn">""" + ic("x") + """Dismiss</button></span></div>
 <p class="app-label" style="margin:0">Suggestions only. Nothing changes until you accept.</p>""")
-    side = (readiness("Validation rules", [(True, "Problem title and description (BR-002)"), (True, "Event type, source and plant"),
+    side = (readiness("Validation rules", [(True, "Problem title and description (BR-002)"), (True, "Event type, source and site"),
                                            (True, "Material and lot for product events (BR-003, BR-004)"),
                                            (False, "Critical severity needs an impact explanation")], "Ticks update as fields are filled in.")
             + side_classify)
@@ -276,10 +238,10 @@ def lot_trace():
                ("Location", "QA-01"), ("Hold", link("HOLD-2026-00057"))],
                f'<span class="app-actions"><button class="btn">{ic("eye")}Open Quality Event</button><button class="btn">{ic("pause-circle")}Open Hold</button></span>'),
         detail("wo", "Work order WO-875443", "", [("Consumed from RM48-9817", num("80")), ("Produced", "FG-50021 (40), FG-50022 (40)"), ("Line", "Line 3")]),
-        detail("fg1", "Finished goods FG-50021", SHIPPED, [("Quantity", num("40")), ("Shipment", link("SH-48127")), ("Customer", "Apex Industrial Systems"), ("Notice", "Sent 08/27/2026")],
+        detail("fg1", "Finished goods FG-50021", SHIPPED, [("Quantity", num("40")), ("Shipment", link("SH-48127")), ("Customer", "Apex Industrial Systems")],
                f'<div class="app-alert-warning">{ic("warning")}<span>Already shipped, so a hold can’t be placed. A customer-impact assessment is needed instead.</span></div>'),
         detail("fg2", "Finished goods FG-50022", pill("Released", "success"), [("Quantity", num("40")), ("Location", "FG-WH-A12"), ("Hold", link("HOLD-2026-00058")), ("Released", "After the MRB sort")]),
-        detail("ship", "Shipment SH-48127", SHIPPED + CUSTOMER, [("Customer", "Apex Industrial Systems"), ("Quantity", num("40")), ("Lot", "FG-50021"), ("Customer notice", "Sent 08/27/2026")]),
+        detail("ship", "Shipment SH-48127", SHIPPED + CUSTOMER, [("Customer", "Apex Industrial Systems"), ("Quantity", num("40")), ("Lot", "FG-50021")]),
         detail("po", "Purchase order PO-448712", "", [("Supplier", "ABC Precision Components"), ("Receipt", link("RCPT-39471"))]),
     ])
     search = (f'<div class="app-card app-card-sm app-row"><select class="mock-input" style="width:auto"><option>Lot</option><option>Serial number</option><option>Work order</option><option>Material</option></select>'
@@ -298,34 +260,64 @@ def lot_trace():
 </div>
 </div>
 </main>"""
-    return shell("Lot Trace & Impact Analysis", "Lot Trace", body, "", TRACE_SCRIPT)
+    return shell("Lot Trace & Impact Analysis", "Lot Trace", body, b.as_of(M.TODAY), TRACE_SCRIPT)
 
 
 # ======================================================================
 # SCAR list and workspace
 # ======================================================================
+SCAR_LIST_SCRIPT = ('\n<script>document.getElementById("scar-filter-toggle").addEventListener("click",function(){var s=document.getElementById("scar-filters");'
+                    's.style.display=s.style.display==="none"?"":"none";});</script>')
+
+
 def scar_list():
-    rows = [
-        [link("SCAR-2026-00027"), b.titled("Fastener torque loss at customer", "From QE-2026-00191"), status("Draft"), severity("Medium"), "Summit Fasteners", "David Kim", num("–"), num("–")],
-        [link("SCAR-2026-00026") + b.overdue(True), b.titled("Heat-treat certificates missing", "From NCR-2026-00137"), status("Supplier Response"), severity("Critical"), "Keystone Alloys", "Maria Lopez", num("09/08/2026"), num("08/29/2026")],
-        [link("SCAR-2026-00025"), b.titled("Seal hardness below specification", "From NCR-2026-00139"), status("Issued"), severity("High"), "Delta Polymer Supply", "David Kim", num("09/30/2026"), num("09/10/2026")],
-        [link("SCAR-2026-00024", "scar-workspace.html"), b.titled("Shaft diameter out of tolerance", "From NCR-2026-00143"), status("Manufacturer Review"), severity("High"), "ABC Precision Components", "Maria Lopez", num("09/18/2026"), num("09/01/2026")],
-        [link("SCAR-2026-00019"), b.titled("Wrong resin grade received", "From NCR-2026-00131"), status("Closed"), severity("Medium"), "Delta Polymer Supply", "Kevin Jones", num("08/14/2026"), num("07/30/2026")],
-    ]
-    return list_screen(
-        title="SCAR list", active="SCAR", heading="Supplier Corrective Action Requests", new_label="New SCAR",
-        desc="What suppliers have been asked to fix, and where each 8D response stands",
-        kpis=[("Open SCARs", "4"), ("Waiting on supplier", "2"), ("In manufacturer review", "1"), ("Past due", "1")],
-        statuses=SCAR_STATUSES, extra_filters=[["Any severity", "Low", "Medium", "High", "Critical"],
-                                               ["Any supplier", "ABC Precision Components", "Delta Polymer Supply", "Keystone Alloys", "Summit Fasteners"], ["Any owner", "Me"]],
-        headers=["SCAR", "Problem · started from", "Status", "Severity", "Supplier", "Owner", "Response due", "Issued"],
-        rows=rows, count="Showing 1–5 of 5 SCARs", search="Search SCAR number, problem, supplier or linked record")
+    """Story 903: search, chips, filter sidebar, one row per SCAR."""
+    def row(n, problem, issued, sev, supplier, material, lot, st, due, owner, age, overdue):
+        href = "scar-workspace.html" if n == "SCAR-2026-00024" else "#"
+        age_html = f'<span class="app-num" style="color:var(--app-danger)">{age}</span>' if overdue else num(age)
+        cells = [severity(sev), supplier, num(material), num(lot), status(st), num(due), owner, age_html]
+        return (f'<tr><td class="app-num"><a class="app-link app-num" href="{href}">{n}</a><br><span class="app-label">{problem}</span></td>'
+                f"<td>{num(issued)}</td>" + "".join(f"<td>{c}</td>" for c in cells) + b.row_icons(href, st == "Draft") + "</tr>")
+
+    rows = [row(*r) for r in M.SCAR_ROWS]
+    headers = ["SCAR", "Issue date", "Severity", "Supplier", "Material", "Supplier lot", "Status", "Response due", "Owner", "Age (days)"]
+    head = "".join(f"<th>{h}</th>" for h in headers) + '<th><span class="app-label">Actions</span></th>'
+    chips = "".join(f'<button class="btn">{c}</button>' for c in ["High/Critical", "Awaiting Supplier", "Needs Review", "Recently Closed"])
+    table_card = f"""<div class="app-card app-card-sm app-stack"><div class="app-row"><input class="mock-input" style="flex:1 1 260px;width:auto" placeholder="Search SCAR number, supplier, material, supplier lot, NCR or problem description"><button class="btn" id="scar-filter-toggle">{ic("funnel")}Filters</button></div><div class="app-row" style="gap:8px;justify-content:flex-start">{chips}</div><div class="app-row"><span class="app-label">{len(rows)} SCARs</span><span class="app-actions"><span class="app-label">Rows per page</span><select class="mock-input" style="width:auto"><option>25</option><option>50</option><option>100</option></select><span class="app-label">1–{len(rows)} of {len(rows)}</span><button class="btn" disabled aria-label="Previous page">Previous</button><button class="btn" disabled aria-label="Next page">Next</button></span></div><div style="overflow-x:auto"><table class="app-table"><thead><tr>{head}</tr></thead><tbody>{"".join(rows)}</tbody></table></div></div>"""
+
+    def flt(label, control):
+        return f'<label class="app-field app-field-stack"><span class="app-label">{label}</span>{control}</label>'
+
+    def drop(*opts):
+        return '<select class="mock-input">' + "".join(f"<option>{o}</option>" for o in opts) + "</select>"
+
+    def box(hint):
+        return f'<input class="mock-input" type="text" placeholder="{hint}">'
+
+    filters = "".join([
+        flt("Status", drop("All statuses", *SCAR_STATUSES)),
+        flt("Severity", drop("All severities", *M.SEVERITY)),
+        flt("Supplier", box("All suppliers")), flt("Material", box("All materials")),
+        flt("Owner", drop("All owners", "Me", *M.USERS)),
+        flt("Response due from", box("mm/dd/yyyy")), flt("Response due to", box("mm/dd/yyyy")),
+        flt("Overdue", drop("All", "Overdue", "On time")),
+        flt("Related NCR", box("Search NCR number")),
+    ])
+    side = (f'<aside class="app-split-side" id="scar-filters" style="display:none"><section class="app-card app-card-sm app-stack"><div class="app-row"><h3 class="app-card-title">Filters</h3></div>'
+            f'{filters}<div class="app-row"><button class="btn btn-primary">Apply</button><button class="btn">Clear</button></div></section></aside>')
+    body = f"""<main class="app-page-wide">
+{page_header("SCARs", "Search, filter, prioritize, and manage supplier corrective action requests", f'<button class="btn btn-primary">{ic("plus")}New SCAR</button>')}
+<div class="app-stack">
+<div class="app-split"><div class="app-split-main" style="flex-grow:1">{table_card}</div>{side}</div>
+</div>
+</main>"""
+    return shell("SCAR list", "SCAR", body, b.as_of(M.TODAY), SCAR_LIST_SCRIPT, "<style>.app-table th,.app-table td{padding-left:6px;padding-right:6px}</style>")
 
 
 EIGHT_D = [
     ("D1", "Team", "Mark Stevens (supplier quality), the lathe L-4 cell lead, a process engineer and a maintenance technician.", "09/03/2026", "Accepted", ""),
     ("D2", "Problem", "Turned shafts RM-1042 from lot SUP-84721 measured 10.48 mm against 10.00 ± 0.20 mm. All 200 parts in the lot were shipped on RCPT-39471.", "09/03/2026", "Accepted", ""),
-    ("D3", "Interim containment", "Remaining stock of the lot at ABC Precision was checked. The next two lots are 100% inspected on outside diameter before shipment.", "09/03/2026", "Accepted", "Accepted. Please send the inspection records for the next two lots."),
+    ("D3", "Interim containment", "Remaining stock of the lot at ABC Precision was checked. The next two lots are 100% inspected on outside diameter before shipment.", "09/06/2026", "Accepted", "Accepted. Please send the inspection records for the next two lots."),
     ("D4", "Root cause and escape point", "Root cause: cutting-tool life was tracked by hand on a paper log, so the tool on lathe L-4 ran past its 400-part rated life. Escape point: final inspection sampled 1 part in 50, too few to catch the drift.", "09/08/2026", "Accepted", "Matches the diameter trend in your lot data."),
     ("D5", "Corrective action", "Install a tool-life counter on lathe L-4 and change the tool every 400 parts.", "09/09/2026", "Accepted", ""),
     ("D6", "Implementation", "Counter installed 09/09/2026. Control plan revision F, with the 400-part tool change, issued 09/10/2026.", "09/11/2026", "Accepted", "Verified from the photo and control plan on the CAPA."),
@@ -347,65 +339,288 @@ def d_card(code, title, text, submitted, review, comment, reviewer_buttons=True)
     return (f'<section class="app-card app-card-sm app-stack">{head}<p class="app-text" style="margin:0">{escape(text)}</p>{comment_html}{buttons}</section>')
 
 
+# The SCAR workspace has a status switcher in the mock bar, so every status of the workflow (decision D)
+# can be previewed. data-from / data-to / data-at show an element from, up to or at status numbers
+# (0 Draft ... 7 Closed); data-by holds one text per status, split on "|".
+SCAR_HEAD = ('<style>[hidden]{display:none!important}.mock-bar select{font:600 12.5px var(--app-font);padding:3px 6px;border:1px solid #c9b458;'
+             'border-radius:var(--app-radius-s);background:#fff}.mock-pop{position:absolute;right:0;top:100%;z-index:10;min-width:230px;margin-top:4px;'
+             'padding:4px;background:var(--app-surface);border:1px solid var(--app-border);border-radius:var(--app-radius-m);box-shadow:var(--app-shadow-card)}'
+             '.mock-pop a{display:block;padding:6px 10px;text-decoration:none;color:var(--app-text);font-size:13px}.mock-pop a:hover{background:var(--app-neutral-light)}'
+             '.mock-count{display:block;text-align:right;font-size:12px;color:var(--app-text-muted)}</style>')
+
+SCAR_SCRIPT = """<script>
+(function(){
+  var NAMES=__NAMES__;
+  var PILL=['','app-pill-info','app-pill-info','app-pill-info','app-pill-warning','app-pill-info','app-pill-info','app-pill-success'];
+  var KEYS=['draft','issued','ack','response','review','implementation','verification','closed'];
+  var st=4;
+  function icon(n){return '<svg class="i" aria-hidden="true"><use href="../../assets/icons.svg#'+n+'"/></svg>'}
+  function setMode(m){
+    document.body.classList.toggle('is-edit', m==='edit' || m==='new');
+    document.body.classList.toggle('is-new', m==='new');
+    document.querySelectorAll('.mock-toggle button').forEach(function(b){b.classList.toggle('on', b.dataset.mode===m)});
+    if(m!=='view') showTab(document.querySelector('[data-tab]').dataset.tab);
+  }
+  function showTab(t){
+    document.querySelectorAll('[data-tab]').forEach(function(b){b.classList.toggle('on', b.dataset.tab===t)});
+    document.querySelectorAll('[data-panel]').forEach(function(p){p.hidden = p.dataset.panel!==t});
+  }
+  function steps(el,labels,done,cur){
+    el.innerHTML=labels.map(function(n,i){
+      var c=i<done?'done':(i===cur?'current':'pending');
+      return '<div class="app-step-'+c+'"><span class="app-step-dot">'+(c==='done'?icon('check'):'')+'</span><span class="app-step-name">'+n+'</span></div>';
+    }).join('');
+  }
+  function setStatus(i){
+    st=i;
+    document.getElementById('st-switch').value=i;
+    document.querySelectorAll('[data-from],[data-to],[data-at]').forEach(function(e){
+      var ok=true, f=e.dataset.from, t=e.dataset.to, a=e.dataset.at;
+      if(f!==undefined && i<+f) ok=false;
+      if(t!==undefined && i>+t) ok=false;
+      if(a!==undefined && a.split(',').indexOf(String(i))<0) ok=false;
+      e.hidden=!ok;
+    });
+    document.querySelectorAll('[data-by]').forEach(function(e){
+      var v=e.dataset.by.split('|'); e.textContent=(v.length===1?v[0]:(v[i]||''));
+    });
+    var h=document.getElementById('st-hint'); h.hidden=!h.querySelector('[data-by]').textContent;
+    var p=document.getElementById('st-pill'); p.textContent=NAMES[i]; p.className='app-pill '+PILL[i];
+    steps(document.getElementById('st-steps'),NAMES,i,i===7?-1:i);
+    if(i===7){document.querySelectorAll('#st-steps > div').forEach(function(d){d.className='app-step-done';d.querySelector('.app-step-dot').innerHTML=icon('check')})}
+    var acc=i>=4?8:6;
+    document.getElementById('d-steps').innerHTML=[1,2,3,4,5,6,7,8].map(function(n){
+      return '<span class="app-pill'+(n<=acc?' app-pill-success':'')+'">D'+n+' '+(n<=acc?'Accepted':'Pending')+'</span>';
+    }).join('');
+    document.getElementById('cnt-resp').textContent=i<3?'':acc+' of 8 accepted';
+    document.getElementById('cnt-resp').hidden=i<3;
+    function vis(sel){return Array.prototype.filter.call(document.querySelectorAll(sel),function(e){return !e.hidden}).length}
+    var n={activity:vis('[data-panel=activity] .app-list-row'),actions:vis('[data-panel=actions] tbody tr'),attachments:vis('[data-panel=attachments] tbody tr')};
+    ['activity','actions','attachments'].forEach(function(k){var c=document.getElementById('cnt-'+k);c.textContent=n[k];c.hidden=!n[k]});
+    try{history.replaceState(null,'',location.pathname+location.search.replace(/[?&]status=[a-z]+/,'')+(/\\?/.test(location.search.replace(/[?&]status=[a-z]+/,''))?'&':'?')+'status='+KEYS[i])}catch(e){}
+  }
+  document.querySelectorAll('[data-mode]').forEach(function(b){b.addEventListener('click', function(){setMode(b.dataset.mode)})});
+  document.querySelectorAll('[data-tab]').forEach(function(b){b.addEventListener('click', function(){showTab(b.dataset.tab)})});
+  document.getElementById('st-switch').addEventListener('change',function(){setStatus(+this.value)});
+  var mb=document.getElementById('more-btn'), mp=document.getElementById('more-pop');
+  mb.addEventListener('click',function(e){e.stopPropagation();mp.hidden=!mp.hidden});
+  document.addEventListener('click',function(){mp.hidden=true});
+  document.querySelectorAll('textarea[data-max]').forEach(function(t){
+    var c=document.createElement('span'); c.className='mock-count'; t.parentNode.appendChild(c);
+    function u(){c.textContent=t.value.length+' / '+t.dataset.max} t.addEventListener('input',u); u();
+  });
+  document.querySelectorAll('a[href="#"]').forEach(function(a){a.addEventListener('click',function(e){e.preventDefault()})});
+  var q=/mode=(edit|new)/.exec(location.search); if(q) setMode(q[1]);
+  var k=/status=([a-z]+)/.exec(location.search); setStatus(k&&KEYS.indexOf(k[1])>=0?KEYS.indexOf(k[1]):4);
+})();
+</script>""".replace("__NAMES__", "[" + ",".join(f"'{n}'" for n in SCAR_STATUSES) + "]")
+
+
+def at(**kw):
+    return "".join(f' data-{k.rstrip("_")}="{v}"' for k, v in kw.items())
+
+
+def by(*values, cls=""):
+    c = f' class="{cls}"' if cls else ""
+    return f'<span{c} data-by="{"|".join(values)}"></span>'
+
+
+def scard(title, inner, extra="", attrs=""):
+    return card(title, inner, extra).replace('app-stack">', f'app-stack"{attrs}>', 1)
+
+
+def long_field(label, value, req=False):
+    return text_field(label, value, req=req).replace('<textarea class="mock-input"', '<textarea class="mock-input" data-max="2000"')
+
+
+def scar_d_card(code, title, text, submitted, review, comment):
+    comment_html = f'<p class="app-text" style="margin:0"><span class="app-label">Manufacturer comment</span><br>{escape(comment)}</p>' if comment else ""
+    if review == "Pending":  # waiting in Supplier Response, accepted afterwards
+        badge = f'<span class="app-pill" data-at="3">Pending</span><span class="app-pill app-pill-success" data-from="4">Accepted</span>'
+        buttons = (f'<span class="app-actions" data-at="3"><button class="btn">{ic("check")}Accept</button><button class="btn">{ic("x")}Reject</button>'
+                   f'<button class="btn">{ic("chat-text")}Request Clarification</button></span>')
+    else:
+        badge = status(review)
+        buttons = f'<span class="app-actions"><button class="btn">{ic("pencil-simple")}Edit response</button></span>'
+    head = (f'<div class="app-row"><h3 class="app-card-title">{code} · {title}</h3><span class="app-row" style="gap:8px">'
+            f'<span class="app-label app-num">Submitted {submitted}</span>{badge}</span></div>')
+    return f'<section class="app-card app-card-sm app-stack" data-from="3">{head}<p class="app-text" style="margin:0">{escape(text)}</p>{comment_html}{buttons}</section>'
+
+
+def scar_ready(text, met_from, note=""):
+    n = f' <br>{note}' if note else ""
+    return (f'<div class="app-list-row"><span data-from="{met_from}" style="color:var(--app-success)">{ic("check-circle")}</span>'
+            f'<span class="app-icon-warn" data-to="{met_from - 1}">{ic("x-circle")}</span><span>{text}{n}</span></div>')
+
+
 def scar_workspace():
+    note_missing = "Not entered yet. Required to close because severity is High and the Quality Event is customer-impacted (decision B, BR-010)."
+    verification = ('<div class="app-field app-field-stack"><span class="app-label">Verification note</span><span class="app-value view-only">'
+                    + by(*[note_missing] * 7, "The next two lots were inspected after the tool-life counter went in. Outside diameter was within 10.00 ± 0.20 mm on every sample.", cls="app-text")
+                    + '</span><span class="edit-only"><textarea class="mock-input" data-max="2000" rows="3" placeholder="Record what you verified. Required to close when severity is High and the Quality Event is customer-impacted."></textarea></span></div>')
+    issued = by("—", *["09/01/2026"] * 7, cls="app-num")
+    ack = by("—", "—", *["09/02/2026"] * 6, cls="app-num")
     overview = "".join([
+        scard("Response Progress", '<div class="app-row" id="d-steps" style="justify-content:flex-start;gap:6px;flex-wrap:wrap"></div>',
+              by("", "", "", "6 of 8 steps accepted", *["8 of 8 steps accepted"] * 4, cls="app-label"), at(from_=3)),
         card("Problem",
-             text_field("Problem statement", "RM-1042 shafts from lot SUP-84721 measured 10.48 mm against 10.00 ± 0.20 mm on 25 of 25 samples at incoming inspection. 25 units failed and all 200 in the lot are suspect.", req=True)
-             + grid(3, field("Supplier part number", "RM-1042", inp("RM-1042")), field("Severity", severity("High"), sel("High", ["Low", "Medium", "High", "Critical"])),
-                    text_field("Evidence summary", "Inspection report RCPT-39471 and a gauge photo are attached."))),
-        card("Supplier", grid(2, field("Supplier", "ABC Precision Components", sel("ABC Precision Components", ["ABC Precision Components", "Delta Polymer Supply", "Keystone Alloys", "Summit Fasteners"]), req=True),
+             long_field("Problem statement", "RM-1042 shafts from lot SUP-84721 measured 10.48 mm against 10.00 ± 0.20 mm on 25 of 25 samples at incoming inspection. 25 units failed and all 200 in the lot are suspect.", req=True)
+             + grid(3, field("Supplier part number", "RM-1042", inp("RM-1042")), field("Severity", severity("High"), sel("High", M.SEVERITY)),
+                    long_field("Evidence summary", "Inspection report RCPT-39471 and a gauge photo are attached."))),
+        card("Supplier", grid(2, field("Supplier", "ABC Precision Components", sel("ABC Precision Components", M.SUPPLIERS), req=True),
                               field("Supplier contact", "Mark Stevens · mark.stevens@abcprecision.example", sel("Mark Stevens", ["Mark Stevens"])))),
         card("From the Quality Event",
              grid(3, field("Material", "RM-1042"), field("Lot", "RM48-9817"), field("Supplier lot", "SUP-84721"), field("Purchase order", "PO-448712"),
-                  field("Receipt", "RCPT-39471"), field("Quantity affected", num("200")))
+                  field("Receipt", "RCPT-39471"), field("Quantity affected", num("200")), field("Defect category", "Dimensional"), field("Customer impact", "Yes"))
              + '<p class="app-label" style="margin:0">Read-only, from QE-2026-00187.</p>'),
-        card("Dates and owner", grid(4, field("Owner", "Maria Lopez", sel("Maria Lopez", ["Maria Lopez", "David Kim"])),
+        card("Dates and owner", grid(4, field("Owner", "Maria Lopez", sel("Maria Lopez", M.USERS)),
                                      field("Response due", num("09/18/2026"), inp("09/18/2026"), req=True),
-                                     field("Issued", num("09/01/2026")), field("Acknowledged", num("09/02/2026")))),
-        card("Manufacturer verification", text_field("Verification note", "Not entered yet. Needed before the SCAR can be closed (BR-010).")),
+                                     field("Issued", issued), field("Acknowledged", ack), field("Created by", "Maria Lopez"))),
+        card("Manufacturer verification", verification),
     ])
-    response = "".join(d_card(*d) for d in EIGHT_D)
-    response = card("8D supplier response", '<p class="app-label" style="margin:0">Until the Supplier Portal is live, an internal user records each response. Accepting, rejecting or asking for clarification works step by step; rejecting or asking needs a comment.</p>') + response
-    acts = [("Supplier 8D response", "Mark Stevens", "Supplier", "09/18/2026", "In Progress"),
-            ("Review D7 and D8 and decide on each step", "Maria Lopez", "Internal", "09/18/2026", "Not Started")]
-    actions_html = card("Actions", table(["Action", "Owner", "Scope", "Due", "Status", ""],
-                        [(a, o, s, num(d), status(st), more_link()) for a, o, s, d, st in acts]), card_btn("Add Action", "plus"))
-    events = [("09/01/2026 10:30", "Maria Lopez", "issued this SCAR to ABC Precision Components (eight 8D steps created)"),
-              ("09/02/2026 09:10", "Mark Stevens", "acknowledged the SCAR"),
-              ("09/03/2026 14:00", "Maria Lopez", "recorded D1 to D3 for the supplier and accepted them"),
-              ("09/09/2026 11:45", "Maria Lopez", "accepted D4 and D5"),
-              ("09/14/2026 16:05", "Maria Lopez", "recorded D7 and D8 for the supplier; moved to Manufacturer Review"),
-              ("09/15/2026 08:30", "Maria Lopez", "accepted D6")]
-    side = "".join([
-        readiness("Closure readiness", [(True, "Supplier acknowledged"), (True, "All 8 steps submitted"), (False, "All 8 steps accepted", "6 of 8"),
-                                        (False, "Corrective actions completed or verified"), (False, "Manufacturer verification recorded")],
-                  "Close SCAR is enabled once every item is met (BR-010)."),
-        related([("QE-2026-00187", "Quality Event", "Investigation"), ("NCR-2026-00143", "NCR", "Closed"), ("CAPA-2026-00031", "CAPA", "Implementation"),
-                 ("HOLD-2026-00057", "Hold · RM48-9817", "Active")]),
-        assistant("ABC Precision has answered all eight steps. Six are accepted; D7 and D8 are waiting for your review.",
-                  "<strong>Draft reply.</strong> Ask Mark Stevens for the next two lots’ inspection records, then close D3."),
+
+    empty_note = ('<p class="app-label" style="margin:0">Until the Supplier Portal is live, an internal user records each response. Accepting, rejecting or asking for clarification works step by step, while the SCAR is in Supplier Response; rejecting or asking needs a comment.</p>'
+                  + '<p class="app-label" style="margin:0" data-by="' + "|".join(["", "", "No 8D responses recorded yet. Select Supplier Response when the supplier starts answering.", "Response due 09/18/2026 · 2 days left"] + ["Response complete. All 8 steps are accepted."] * 4) + '"></p>')
+    response = card("8D supplier response", empty_note)
+    response += ('<section class="app-card app-card-sm app-stack" data-to="2"><p class="app-text" style="margin:0" data-by="Steps D1 to D8 are created when the SCAR is issued.|No responses yet. Waiting for the supplier to acknowledge.|No responses yet."></p></section>'
+                 f'<div class="app-alert-warning" data-at="3">{ic("warning")}<span><strong>Accept Response is unavailable.</strong> 2 of 8 steps are not Accepted: D7 and D8. Review each step first.</span></div>')
+    counts = [("Accepted", ["6", "8", "8", "8", "8"]), ("Pending", ["2", "0", "0", "0", "0"]), ("Rejected", ["0"] * 5), ("Clarification requested", ["0"] * 5)]
+    response += scard("Quick review summary", grid(4, *[f'<div class="app-kpi"><span class="app-kpi-label">{l}</span>' + by("", "", "", *v, cls="app-kpi-value") + "</div>" for l, v in counts]), attrs=at(from_=3))
+    response += "".join(scar_d_card(*d) for d in EIGHT_D)
+
+    acts = [("Submit the 8D response", "Mark Stevens", "External", "09/18/2026", status("Completed")),
+            ("Send inspection records for the next two lots", "Mark Stevens", "External", "09/18/2026", status("In Progress")),
+            ("Review D7 and D8 and decide on each step", "Maria Lopez", "Internal", "09/18/2026",
+             '<span class="app-pill" data-at="3">Not Started</span><span class="app-pill app-pill-success" data-from="4">Completed</span>')]
+    actions_html = card("Actions", table(["Action", "Owner", "Action scope", "Due", "Status", ""],
+                        [(a, o, s, num(d), st, more_link()) for a, o, s, d, st in acts]).replace("<tbody><tr>", '<tbody><tr data-from="3">').replace("</tr><tr>", '</tr><tr data-from="3">'),
+                        card_btn("Add Action", "plus"))
+
+    events = [(7, "10/16/2026 09:00", "Maria Lopez", "closed this SCAR"),
+              (7, "10/15/2026 14:10", "Maria Lopez", "recorded the manufacturer verification note"),
+              (6, "09/28/2026 10:00", "Maria Lopez", "started the effectiveness review"),
+              (5, "09/17/2026 08:45", "Maria Lopez", "started implementation"),
+              (4, "09/16/2026 08:30", "Maria Lopez", "accepted D7 and D8 and accepted the response; moved to Manufacturer Review"),
+              (3, "09/15/2026 08:30", "Maria Lopez", "accepted D6"),
+              (3, "09/14/2026 16:05", "Maria Lopez", "recorded D7 and D8 for the supplier"),
+              (3, "09/09/2026 11:45", "Maria Lopez", "accepted D4 and D5"),
+              (3, "09/06/2026 10:15", "Maria Lopez", "accepted D3 after the supplier resubmitted it"),
+              (3, "09/05/2026 15:20", "Maria Lopez", "rejected D3 and asked for the lots checked and the inspection results"),
+              (3, "09/03/2026 14:00", "Maria Lopez", "recorded D1 to D3 for the supplier and accepted D1 and D2"),
+              (3, "09/03/2026 13:50", "Maria Lopez", "moved the SCAR to Supplier Response"),
+              (2, "09/02/2026 09:10", "Mark Stevens", "acknowledged the SCAR"),
+              (1, "09/01/2026 10:30", "Maria Lopez", "issued this SCAR to ABC Precision Components (eight 8D steps created)"),
+              (0, "08/28/2026 15:40", "Maria Lopez", "created this SCAR as a Draft")]
+    activity_html = card("Activity", '<div class="app-list-stack">' + "".join(
+        f'<div class="app-list-row" data-from="{f}"><span class="app-label app-num" style="min-width:118px">{t}</span><span><strong>{w}</strong> {e}</span></div>'
+        for f, t, w, e in events) + "</div>", card_btn("Add Comment", "chat-text"))
+    files = attachments([("Supplier 8D report rev B.pdf", "Document", "Mark Stevens"), ("Control plan rev F.pdf", "Document", "Mark Stevens"),
+                         ("Tool-life counter photo.jpg", "Defect Photo", "Mark Stevens")]).replace("<tr><td>", '<tr data-from="3"><td>')
+
+    def insight(label, *values):
+        return f'<div class="app-list-row"><span style="flex:1">{label}</span>' + by(*values, cls="app-num").replace("<span ", "<strong ").replace("</span>", "</strong>") + "</div>"
+
+    insights = card("Insights", '<div class="app-list-stack">' + "".join([
+        insight("Fields complete", "5 of 7", *["6 of 7"] * 6, "7 of 7"),
+        insight("Acknowledged", "No", "No", *["Yes · 09/02/2026"] * 6),
+        insight("8D sections submitted", *["0 of 8"] * 3, *["8 of 8"] * 5),
+        insight("Accepted", *["0"] * 3, "6", *["8"] * 4),
+        insight("Pending", *["0"] * 3, "2", *["0"] * 4),
+        insight("Rejected", *["0"] * 8),
+        insight("Clarification requested", *["0"] * 8),
+        insight("Days until response due", "17", "2", "2", "2", "2", "2", "2", "-"),
+    ]) + "</div>")
+    closure = card("Closure readiness", '<div class="app-list-stack">'
+                   + scar_ready("Supplier acknowledged", 2) + scar_ready("All 8 steps submitted", 3)
+                   + scar_ready("All 8 steps accepted", 4, by(*["0 of 8"] * 3, "6 of 8", cls="app-label"))
+                   + scar_ready("Manufacturer verification recorded", 7)
+                   + '</div><p class="app-label" style="margin:0">Close SCAR is available from Verification, once every item is met (BR-010).</p>')
+    summaries = ["This SCAR is still a Draft. Review the problem statement and evidence, then issue it to ABC Precision.",
+                 "Issued 09/01 and waiting for Mark Stevens to acknowledge.",
+                 "ABC Precision acknowledged on 09/02. Move to Supplier Response when the first answers arrive.",
+                 "ABC Precision has answered all eight steps. Six are accepted; D7 and D8 are waiting for your review.",
+                 "All eight steps are accepted. Start Implementation to track the supplier’s corrective actions.",
+                 "Implementation is under way. Start the effectiveness review when the next lots are inspected.",
+                 "The effectiveness review is open. Record the manufacturer verification note, then close the SCAR.",
+                 "Closed. Every step was accepted and the verification note is recorded."]
+    helper = card(ic("sparkle") + " Quality Assistant", f"""<p class="app-text" style="margin:0"><strong>Summary.</strong> {by(*summaries)}</p>
+<div class="app-panel app-stack" style="gap:8px" data-from="3" data-to="5"><span><strong>Draft reply.</strong> Ask Mark Stevens for the next two lots’ inspection records, then review D7 and D8.</span>
+<span class="app-row"><button class="btn">{ic("check")}Accept</button><button class="btn">{ic("x")}Dismiss</button></span></div>""")
+    side = insights + closure + related([("QE-2026-00187", "Quality Event", "Investigation"), ("NCR-2026-00143", "NCR", "Closed"),
+                                         ("CAPA-2026-00031", "CAPA", "Implementation"), ("HOLD-2026-00057", "Hold · RM48-9817", "Active")]) + helper
+    rules = [(True, "Supplier"), (True, "Problem statement"), (True, "Material on the Quality Event"), (False, "Response due date")]
+
+    def act(when, label, icon, primary=False, extra=""):
+        cls = "btn btn-primary" if primary else "btn"
+        return f'<button class="{cls}" data-at="{when}"{extra}>{ic(icon)}{label}</button>'
+
+    hints = ["", "", "", "Accept Response is available when all 8 steps are Accepted. 2 of 8 are not yet (D7, D8).", "", "",
+             "Close SCAR is available when every closure readiness item is met. The manufacturer verification note is not recorded.",
+             "Reopen asks for a reason and returns the SCAR to Supplier Response. Quality Manager and System Administrator only (D6)."]
+    view_btns = "".join([
+        act(0, "Issue SCAR", "paper-plane-tilt", True),
+        act(1, "Supplier Acknowledged", "check", True),
+        act(2, "Supplier Response", "arrow-right", True),
+        act(3, "Accept Response", "check", True, ' disabled title="Available when all 8 steps are Accepted"'),
+        act(3, "Return to Supplier", "arrow-left"),
+        act(4, "Start Implementation", "arrow-right", True),
+        act(5, "Start Effectiveness Review", "arrow-right", True),
+        act(6, "Close SCAR", "check", True, ' disabled title="Available when every closure readiness item is met (BR-010)"'),
+        act(7, "Reopen", "arrow-counter-clockwise", False, ' title="Reason required. Quality Manager and System Administrator only (D6)"'),
+        f'<button class="btn" data-mode="edit" data-to="6">{ic("pencil-simple")}Edit</button>',
+        f'<button class="btn">{ic("chat-text")}Add Comment</button>',
+        f'<span style="position:relative"><button class="btn" id="more-btn" aria-label="More actions" aria-haspopup="true">{ic("dots-three")}</button>'
+        '<div class="mock-pop" id="more-pop" hidden><a href="#">Open Supplier</a><a href="ncr-workspace.html">Open Related NCR</a><a href="capa-workspace.html">Open CAPA</a>'
+        '<a href="#" data-at="1,2,3" title="Stub: no reminder is sent yet">Send Reminder <span class="app-label">(stub)</span></a><a href="#" data-at="0">Delete</a></div></span>',
+        f'<span class="app-label" id="st-hint" style="width:100%;text-align:right">{ic("lock")} {by(*hints)}</span>',
     ])
-    html = workspace(
-        title="SCAR Workspace", active="SCAR", back=("SCAR", "scar-list.html"), kind="SCAR",
-        number="SCAR-2026-00024", pills=status("Manufacturer Review") + severity("High"), subtitle="ABC Precision Components · RM-1042",
-        primary=("Implementation", "arrow-right", "Available when all 8 steps are accepted. Button name pending (flag F-17)"),
-        actions=[("Edit", "pencil-simple"), ("Add Internal Comment", "chat-text")],
-        more="Open Supplier, Open Related NCR, Open CAPA, Export PDF, Copy Link",
-        submit=("Issue SCAR", "paper-plane-tilt"),
-        rules=[(True, "Supplier"), (True, "Problem statement"), (True, "Material on the Quality Event"), (False, "Response due date")],
-        key_fields=[("Supplier", "ABC Precision Components"), ("Supplier contact", "Mark Stevens"), ("Quality Event", link("QE-2026-00187", "qe-workspace.html")),
-                    ("Supplier part number", "RM-1042"), ("Owner", "Maria Lopez"), ("Issued", num("09/01/2026")),
-                    ("Response due", num("09/18/2026")), ("Acknowledged", num("09/02/2026"))],
-        lifecycle=SCAR_STATUSES, current=4, alert="",
-        tabs=[("overview", "Overview", "", overview), ("response", "Supplier Response", "6 of 8", response), ("actions", "Actions", "2", actions_html),
-              ("activity", "Activity", "6", activity(events)),
-              ("attachments", "Attachments", "3", attachments([("Supplier 8D report rev B.pdf", "Document", "Mark Stevens"),
-                                                                ("Control plan rev F.pdf", "Document", "Mark Stevens"),
-                                                                ("Tool-life counter photo.jpg", "Defect Photo", "Mark Stevens")]))],
-        side=side)
-    return html.replace(
-        "Edit mode: the Overview cards switch to inputs in place. Fields set by the system stay as text. No Delete here: Drafts are deleted from the list (System Administrator).",
-        "Edit mode: the Overview cards switch to inputs in place, under one Save. All tabs stay available. 8D steps are recorded with Record response / Edit response on each step. Fields set by the system stay as text. No Delete here: Drafts are deleted from the list (System Administrator).")
+    key_fields = [("Supplier", '<a class="app-link" href="#" title="Open Supplier">ABC Precision Components</a>'), ("Supplier contact", "Mark Stevens"),
+                  ("Quality Event", link("QE-2026-00187", "qe-workspace.html")), ("Supplier part number", "RM-1042"), ("Owner", "Maria Lopez"),
+                  ("Issued", issued), ("Response due", num("09/18/2026")), ("Acknowledged", ack)]
+    tabs = [("overview", "Overview", None, overview), ("response", "8D response", "resp", response), ("actions", "Actions", "actions", actions_html),
+            ("activity", "Activity", "activity", activity_html), ("attachments", "Attachments", "attachments", files)]
+    tab_html = '<div class="mock-tabs" role="tablist">' + "".join(
+        f'<button role="tab" data-tab="{k}"{" class=" + chr(34) + "on" + chr(34) if i == 0 else ""}>{lbl}'
+        + (f'<span class="count" id="cnt-{c}"></span>' if c else "") + "</button>" for i, (k, lbl, c, _) in enumerate(tabs)) + "</div>"
+    panels = "".join(panel(k, html, i == 0) for i, (k, _, _, html) in enumerate(tabs))
+    body = f"""<main class="app-page-wide">
+<div class="app-page-header">
+<a class="app-back" href="scar-list.html">{ic("caret-left")}SCAR</a>
+<div class="app-row" style="align-items:flex-start">
+<div class="app-stack" style="gap:4px">
+<div class="app-row not-new"><h1 style="margin:0;font-size:24px">SCAR-2026-00024</h1><span class="app-pill" id="st-pill">Manufacturer Review</span>{severity("High")}</div>
+<div class="not-new" style="font-size:16px">ABC Precision Components · RM-1042</div>
+<div class="app-row new-only"><h1 style="margin:0;font-size:24px">New SCAR</h1>{status("Draft")}</div>
+</div>
+<div class="app-actions view-only" style="flex-wrap:wrap;justify-content:flex-end">{view_btns}</div>
+<div class="app-actions edit-only not-new">
+<button class="btn" data-mode="view">{ic("x")}Cancel</button>
+<button class="btn btn-primary" data-mode="view">{ic("floppy-disk")}Save</button>
+</div>
+<div class="app-actions new-only">
+<button class="btn" data-mode="view">{ic("x")}Cancel</button>
+<button class="btn" data-mode="view">{ic("floppy-disk")}Save Draft</button>
+<button class="btn btn-primary" data-mode="view">{ic("paper-plane-tilt")}Issue SCAR</button>
+</div>
+</div>
+<div class="app-card app-card-sm not-new">{grid(4, *[field(l, v) for l, v in key_fields])}</div>
+<div class="app-card app-card-sm not-new"><div class="app-steps" id="st-steps"></div></div>
+<div class="app-card app-card-sm new-only">{steps(SCAR_STATUSES, 0)}</div>
+<div class="not-new"></div>
+</div>
+<div class="app-split">
+<div class="app-split-main">
+{tab_html}
+<p class="mock-note edit-only not-new" style="align-self:flex-start">Edit mode: the Overview cards switch to inputs in place, under one Save. All tabs stay available. 8D steps are recorded with Record response / Edit response on each step. Fields set by the system stay as text, including Created by. No Delete here: Drafts are deleted from the list (System Administrator).</p>
+<p class="mock-note new-only" style="align-self:flex-start">New mode: the same screen with Id 0. Every Overview card is an input; files picked in Evidence upload on the first save. Save Draft or Issue SCAR opens the new SCAR. Supplier contact is also the supplier quality engineer (decision C). Defect category and customer impact come from the Quality Event (decision B). Response requirement toggles and the configurable 8D setup are deferred (decision A): all eight steps are created when the SCAR is issued.</p>
+{panels}
+</div>
+<aside class="app-split-side"><div class="view-only app-stack">{side}</div><div class="edit-only app-stack">{b.validation(rules)}</div></aside>
+</div>
+</main>"""
+    toggle = (b.TOGGLE + '<label class="mock-toggle" style="align-items:center;padding-left:10px;gap:6px">Status <select id="st-switch" aria-label="SCAR status">'
+              + "".join(f'<option value="{i}">{n}</option>' for i, n in enumerate(SCAR_STATUSES)) + "</select></label>")
+    return shell("SCAR Workspace", "SCAR", body, toggle + b.as_of(M.AS_OF["scar"]), SCAR_SCRIPT, SCAR_HEAD)
 
 
 # ======================================================================
@@ -436,7 +651,8 @@ def step_card(code, title, text, review=None, submitted="", comment="", mode="ro
                  + f'<span class="app-actions"><button class="btn">{ic("paperclip")}Add evidence</button><button class="btn">{ic("floppy-disk")}Save draft</button>'
                    f'<button class="btn btn-primary">{ic("paper-plane-tilt")}Submit step</button></span>')
     else:
-        inner = f'<p class="app-text" style="margin:0">{escape(text)}</p>' + comment_html
+        body_html = f'<p class="app-text" style="margin:0">{escape(text)}</p>'
+        inner = comment_html + body_html if review == "Rejected" else body_html + comment_html
     return f'<section class="app-card app-card-sm app-stack">{head}{inner}</section>'
 
 
@@ -455,7 +671,7 @@ def supplier_portal():
     resp_steps = [
         step_card(*d["D1"][:3], review="Accepted", submitted="09/03/2026"),
         step_card(*d["D2"][:3], review="Accepted", submitted="09/03/2026"),
-        step_card(*d["D3"][:3], review="Pending", submitted="09/03/2026"),
+        step_card(*d["D3"][:3], review="Rejected", submitted="09/03/2026", comment="Please name the lots you checked and the inspection results."),
         step_card("D4", "Root cause and escape point", d["D4"][2], review="Clarification Requested", submitted="09/05/2026",
                   comment="Please add the final-inspection sampling plan you used and the data behind the root cause.", mode="edit"),
         step_card("D5", "Corrective action", "Install a tool-life counter on lathe L-4 and change the tool every 400 parts.", mode="edit"),
@@ -469,9 +685,9 @@ def supplier_portal():
                     + '<span style="flex:1"><strong>Waiting on the manufacturer.</strong> All eight steps are submitted. 6 are accepted; D7 and D8 are being reviewed.</span></div>'
                     + problem + "".join(review_steps))
     actions_rows = {
-        "responding": [("Install tool-life counter on lathe L-4", "09/10/2026", "In Progress", True), ("Update control plan: change tool every 400 parts", "09/10/2026", "In Progress", True),
+        "responding": [(M.TOOL_LIFE["text"], M.TOOL_LIFE["due"], "In Progress", True), ("Update control plan: change tool every 400 parts", "09/10/2026", "In Progress", True),
                        ("Raise final inspection sampling to 1 in 10 for OD", "09/14/2026", "Not Started", True)],
-        "review": [("Install tool-life counter on lathe L-4", "09/10/2026", "Verified", False), ("Update control plan: change tool every 400 parts", "09/10/2026", "Verified", False),
+        "review": [(M.TOOL_LIFE["text"], M.TOOL_LIFE["due"], M.TOOL_LIFE["status"], False), ("Update control plan: change tool every 400 parts", "09/10/2026", "Verified", False),
                    ("Raise final inspection sampling to 1 in 10 for OD", "09/14/2026", "Completed", False)],
     }
 
@@ -480,14 +696,15 @@ def supplier_portal():
         return card("Actions assigned to you", table(["Action", "Due", "Status", ""], rows)
                     + '<p class="app-label" style="margin:0">Completing an action needs a note, and evidence where it is required.</p>')
 
-    messages = card("Messages with the manufacturer", '<div class="app-list-stack">'
+    messages = card("Messages with the manufacturer " + pill("Future", "info"), '<div class="app-list-stack">'
                     + f'<div class="app-list-row"><span class="app-label app-num" style="min-width:118px">09/03/2026 14:00</span><span><strong>Maria Lopez</strong> Thanks. Please send the inspection records for the next two lots.</span></div>'
                     + f'<div class="app-list-row"><span class="app-label app-num" style="min-width:118px">09/04/2026 09:20</span><span><strong>Mark Stevens</strong> Will do once they are inspected.</span></div></div>'
-                    + '<p class="app-label" style="margin:0">Only messages marked for the supplier appear here. Internal comments never do.</p>', card_btn("Add message", "chat-text"))
+                    + '<p class="app-label" style="margin:0">Future: a comment can’t yet be marked as visible to the supplier.</p>', card_btn("Add message", "chat-text"))
+    messages = messages.replace("<section ", "<section data-future ", 1)
     your_scars = card("Your corrective action requests",
                       table(["SCAR", "Problem", "Status", "Response due"],
                             [(link("SCAR-2026-00024"), "Shaft diameter out of tolerance · RM-1042", status("Supplier Response"), num("09/18/2026")),
-                             (link("SCAR-2026-00019"), "Wrong resin grade received", status("Closed"), num("08/14/2026"))])
+                             (link("SCAR-2026-00021"), "Burrs on bearing journals", status("Closed"), num("08/21/2026"))])
                       + '<p class="app-label" style="margin:0">You see only the SCARs issued to ABC Precision Components.</p>')
     header = (f'<header class="mock-top"><span class="mock-logo">KT2i</span><strong>Supplier Portal</strong><span style="flex:1"></span>'
               f'<div class="mock-user">{ic("bell")}<span class="mock-avatar">MS</span><span>Mark Stevens<small>ABC Precision Components</small></span></div></header>')
@@ -514,7 +731,7 @@ def supplier_portal():
 </main>"""
     toggle = ('<span class="mock-toggle" role="group" aria-label="Preview as"><button data-state="issued">Just issued</button>'
               '<button data-state="responding" class="on">Responding</button><button data-state="review">Under review</button></span>')
-    return page("Supplier SCAR Response Portal", body, '<span class="mock-note">Supplier view: one company’s SCARs only</span>' + toggle, PORTAL_SCRIPT)
+    return page("Supplier SCAR Response Portal", body, '<span class="mock-note">Future: the Supplier Portal isn’t built. One company’s SCARs only</span>' + toggle, PORTAL_SCRIPT)
 
 
 # ======================================================================
@@ -574,9 +791,9 @@ def action_details():
     body = (f'<div class="app-stack" style="gap:4px"><strong>{a[0]}</strong><span class="app-row" style="justify-content:flex-start;gap:8px">{link(a[2], a[3])}{status(a[7])}</span></div>'
             + grid(2, kv("Source", "CAPA"), kv("Priority", severity(a[4])), kv("Assigned by", "Kevin Jones"), kv("Assigned", num(a[5])),
                    kv("Due", f'{num(a[6])}<br><span class="app-text-danger">Overdue by 2 days</span>'), kv("Type", "Supplier"))
-            + kv("Description", '<span class="app-text">Get the heat-treat certificates for lots RM48-9817 and RM48-9820 from Keystone Alloys and attach them to the CAPA. '
+            + kv("Description", '<span class="app-text">Get the heat-treat certificates for lot RM20-5530 from Keystone Alloys and attach them to the CAPA. '
                  'Without them the root cause can’t be confirmed.</span>')
-            + f'<div class="app-field app-field-stack"><span class="app-label">Completion notes <span class="req">*</span></span>'
+            + f'<div class="app-field app-field-stack"><span class="app-label">Notes <span class="req">*</span></span>'
               f'<textarea class="mock-input" rows="3" maxlength="1000" placeholder="What was done, and where the evidence is"></textarea>{counter()}</div>'
             + f'<div class="app-field app-field-stack"><span class="app-row"><span class="app-label">Evidence <span class="req">*</span></span>{pill("Evidence required: Yes", "info")}</span>'
               f'<div class="app-dropzone">{ic("upload-simple")}Drop files here or <a href="#">browse</a></div></div>'
@@ -600,14 +817,14 @@ APPROVALS = [
 
 def approval_details():
     t, rec, href, who, req, age, pr, due = APPROVALS[0]
-    sig = ('<div class="app-list-stack">'
-           f'<div class="app-list-row"><span style="flex:1">Production Manager<br><span class="app-label">Tom Reyes · 09/15/2026</span></span>{pill("Approved", "success")}</div>'
-           f'<div class="app-list-row"><span style="flex:1">Quality Engineer (you)<br><span class="app-label">Maria Lopez</span></span>{status("Pending")}</div>'
-           f'<div class="app-list-row"><span style="flex:1">Quality Manager<br><span class="app-label">Linda Park</span></span>{status("Pending")}</div></div>')
+    sig = ('<div class="app-list-stack">' + "".join(
+        f'<div class="app-list-row"><span style="flex:1">{role}<br><span class="app-label">{who_}</span></span>{badge}</div>'
+        for role, who_, badge in [("Operations", "Tom Reynolds · 09/15/2026", status("Approved")), ("Engineering", "Linda Park · 09/15/2026", status("Approved")),
+                                  ("Quality (you)", "Maria Lopez", status("Pending"))]) + "</div>")
     body = (f'<div class="app-stack" style="gap:4px"><strong>{t}</strong><span class="app-row" style="justify-content:flex-start;gap:8px">{link(rec, href)}{status("Pending")}</span></div>'
             + grid(2, kv("Requested by", who), kv("Requested", num(req)), kv("Due date", num(due)), kv("Priority", severity(pr)))
-            + kv("What", '<span class="app-text">Disposition for CS22-4410 castings (porosity), 120 units</span>')
-            + kv("Proposed disposition", "Sort / 100% Inspect")
+            + kv("What", f'<span class="app-text">{M.MRB_84}</span>')
+            + kv("Proposed disposition", "Use As Is")
             + kv("Signatures", sig)
             + f'<div class="app-field app-field-stack"><span class="app-label">Comments <span class="app-label">(required to reject or request information)</span></span>'
               f'<textarea class="mock-input" rows="3" maxlength="1000"></textarea>{counter()}</div>'
@@ -644,8 +861,8 @@ def my_actions():
     done_rows = [
         ("Notify Apex Industrial Systems about FG-50021", "NCR", link("NCR-2026-00143", "ncr-workspace.html"), num("08/27/2026"), status("Verified"), "Customer notice sent"),
         ("Sort RM48-9817 with go / no-go gauge", "MRB", link("MRB-2026-00081", "mrb-workspace.html"), num("09/05/2026"), status("Verified"), ""),
-        ("Install tool-life counter on lathe L-4", "CAPA", link("CAPA-2026-00031", "capa-workspace.html"), num("09/12/2026"), status("Completed"), "Photos from ABC Precision"),
-        ("Approve disposition for MC77-3290", "NCR", link("NCR-2026-00131", "ncr-workspace.html"), num("09/08/2026"), pill("Approved", "success"), "Approval"),
+        (M.TOOL_LIFE["text"], "CAPA", link("CAPA-2026-00031", "capa-workspace.html"), num(M.TOOL_LIFE["completed"]), status(M.TOOL_LIFE["status"]), "Photos from ABC Precision"),
+        ("Approve disposition for PL55-0650", "NCR", link("NCR-2026-00131", "ncr-workspace.html"), num("09/08/2026"), pill("Approved", "success"), "Approval"),
     ]
     done_html = card("Completed in the last 30 days", table(["Action", "Source", "Record ID", "Completed", "Status", "Notes"], done_rows)
                      + pager("1–4", "4")
@@ -661,7 +878,7 @@ def my_actions():
                 '<div class="app-list-row"><span><strong>Tabs.</strong> Actions: my open actions (Not Started, In Progress, Overdue), sorted by Due date, oldest first. Approvals: my Pending approvals. Overdue: open actions past their due date, with a count. Completed: my actions and decisions from the last 30 days.</span></div>'
                 '<div class="app-list-row"><span><strong>Details panel.</strong> Selecting a row shows its details on the right without leaving the page; the first row is selected when a tab opens. Record ID opens the record.</span></div>'
                 '<div class="app-list-row"><span><strong>Source.</strong> NCR, CAPA, MRB, SCAR or QE, from the action’s RecordType. No HOLD: a hold is released on its NCR, so the task is an Action on that NCR.</span></div>'
-                '<div class="app-list-row"><span><strong>Model adds (proposed).</strong> Approval needs <code>RequestedById</code> (User), <code>DueDate</code> (Date) and <code>ProposedDueDate</code> (Date, extension requests only), and a RecordType for Action so an extension can point at it. Approval Type comes from the RecordType; Age from <code>RequestedDate</code>; Priority from the record.</span></div>'
+                '<div class="app-list-row"><span><strong>Model adds (proposed).</strong> Approval needs <code>RequestedById</code> (User), <code>DueDate</code> (Date) and <code>ProposedDueDate</code> (Date, extension requests only). Approval Type comes from the RecordType; Age from <code>RequestedDate</code>; Priority from the record.</span></div>'
                 '</div>')
     body = f"""<main class="app-page-wide">
 {page_header("My Work", "Everything assigned to me across quality records", search)}
@@ -672,51 +889,50 @@ def my_actions():
 {spec}
 </div>
 </main>"""
-    return shell("My Work", "My Work", body, "", PAGE_SCRIPT)
+    return shell("My Work", "My Work", body, b.as_of(M.TODAY), PAGE_SCRIPT)
 
 
 # ======================================================================
 # Administration & Configuration
 # ======================================================================
-def lookup_card(title, note, headers, rows, add_label):
-    """A reference-data table: the given columns, then Active and edit. rows: tuples of cell html."""
-    act = f'<label class="app-check"><input type="checkbox" checked></label>'
+def master_card(title, note, headers, rows, add_label, active=True):
+    """A table users maintain in the app: its columns, Active where the entity has it, and edit."""
+    act = (f'<label class="app-check"><input type="checkbox" checked></label>',) if active else ()
     edit = f'<a class="app-icon-link" href="#" title="Edit" aria-label="Edit">{ic("pencil-simple")}</a>'
     inner = (f'<p class="app-label" style="margin:0">{note}</p>' if note else "") + table(
-        headers + ["Active", ""], [tuple(r) + (act, edit) for r in rows])
+        headers + (["Active"] if active else []) + [""], [tuple(r) + act + (edit,) for r in rows])
     return card(title, inner, card_btn(add_label, "plus"))
 
 
-def simple_rows(names):
-    return [(str(i), n) for i, n in enumerate(names, 1)]
+def fixed_card(title, lookup, note=""):
+    """A static entity: shown read-only."""
+    text = (note + " " if note else "") + "Built into the app, so it can’t be edited here. Editing is a future item."
+    return card(title, f'<p class="app-label" style="margin:0">{ic("lock")} {text}</p>'
+                + table(["Order", "Label"], [(str(i), n) for i, n in enumerate(M.lookup(lookup), 1)]))
+
+
+def future(html):
+    """Marks a card for something the data model doesn't have."""
+    return html.replace("<section ", "<section data-future ", 1).replace('</h3>', f' {pill("Future", "info")}</h3>', 1)
 
 
 def admin():
-    events = (lookup_card("Event types", "Chosen on every Quality Event.", ["Order", "Name"], simple_rows(["Nonconforming material", "Process deviation", "Customer complaint", "Equipment issue"]), "Add Event Type")
-              + lookup_card("Event sources", "Where the issue was found. Sources are configurable, so a plant can add its own.", ["Order", "Name"],
-                            simple_rows(["Incoming inspection", "Receiving", "Production", "In-process inspection", "Final inspection", "Laboratory / test", "Customer complaint", "Supplier",
-                                         "Audit", "Equipment", "Process monitoring (SPC)", "Warehouse", "Returns / RMA", "Engineering"]), "Add Event Source"))
-    defects = (lookup_card("Defect categories", "", ["Order", "Name"], simple_rows(["Dimensional", "Material", "Surface", "Documentation"]), "Add Category")
-               + lookup_card("Defect codes", "Each code belongs to one category.", ["Code", "Description", "Category"],
-                             [("DC-001", "Oversize diameter", "Dimensional"), ("DC-002", "Thread pitch gauge failure", "Dimensional"), ("DC-003", "Wrong material grade", "Material"),
-                              ("DC-004", "Hardness below specification", "Material"), ("DC-005", "Scratches", "Surface"), ("DC-006", "Weld spatter", "Surface"),
-                              ("DC-007", "Missing certificate", "Documentation"), ("DC-008", "Label misprint", "Documentation")], "Add Defect Code"))
-    risk_rows = [("Low", "Limited quantity, no customer exposure, isolated cause."),
-                 ("Medium", "Larger quantity, possible repeat, production impact, supplier involved."),
-                 ("High", "Customer exposure, safety or regulatory concern, repeat problem, multiple lots, major disruption."),
-                 ("Critical", "Safety-critical, reportable, significant customer exposure, recall potential.")]
+    named = lambda names: [(n, "") for n in names]
+    events = (master_card("Event types", "Chosen on every Quality Event.", ["Name", "Description"], named(M.EVENT_TYPES), "Add Event Type")
+              + master_card("Sites", "", ["Name", "Description"], named(M.SITES), "Add Site")
+              + master_card("Departments", "", ["Name", "Description"], named(M.DEPARTMENTS), "Add Department")
+              + fixed_card("Event sources", "EventSource", "Where the issue came from."))
+    defects = (master_card("Defect codes", "", ["Code", "Description"], M.DEFECT_CODES, "Add Defect Code", active=False)
+               + fixed_card("Defect categories", "DefectCategoryType"))
     triggers = ["A critical NCR", "A repeat defect", "Multiple affected lots", "A customer received bad product", "Significant business impact", "A previous fix did not work"]
-    risk = (lookup_card("Risk levels", "Also used for Severity and Priority. The thresholds that place a record in a level are configurable.", ["Level", "What it means"], risk_rows, "Add Level")
-            + card("CAPA Recommended", '<p class="app-label" style="margin:0">The app shows “CAPA Recommended” when any of these is true. A Quality Engineer or Manager decides; nothing starts automatically.</p>'
-                   + '<div class="app-list-stack">' + "".join(f'<div class="app-list-row"><label class="app-check"><input type="checkbox" checked> {t}</label></div>' for t in triggers) + "</div>"))
-    dispo_rows = [("Use As Is", "Justification"), ("Rework", "Instructions"), ("Repair", "–"), ("Sort / 100% Inspect", "–"), ("Scrap", "Quantity"),
-                  ("Return to Vendor", "–"), ("Deviation / Concession", "Justification"), ("Reclassify", "–")]
-    dispo = (lookup_card("Dispositions", "What happens to nonconforming material, and what the MRB must record with each one.", ["Disposition", "Required with it"], dispo_rows, "Add Disposition")
-             + lookup_card("MRB approver roles", "Members of these roles can be asked to review a disposition.", ["Order", "Role"], simple_rows(["Quality", "Engineering", "Operations", "Supply Chain"]), "Add Role")
-             + card("MRB decisions", table(["Decision", "Comment"], [("Approve", "Optional"), ("Reject", "Required"), ("Request Information", "Required"), ("Recommend Alternative", "Required")])))
-    capa = (lookup_card("Root-cause categories", "", ["Order", "Name"], simple_rows(["People", "Machine", "Method", "Material", "Measurement", "Environment", "Supplier", "Design", "Documentation", "Training", "System", "Other"]), "Add Category")
-            + lookup_card("Analysis methods", "", ["Order", "Name"], simple_rows(["5 Whys", "Fishbone", "Fault Tree", "8D", "Other"]), "Add Method")
-            + lookup_card("CAPA sources", "Where a CAPA can be started from.", ["Order", "Name"], simple_rows(["NCR", "Quality Event", "Customer Complaint", "Audit", "SCAR", "Trend Analysis", "Management Review", "User Initiated"]), "Add Source"))
+    risk = (fixed_card("Severity", "Severity") + fixed_card("Priority", "Priority")
+            + future(card("CAPA Recommended", '<p class="app-label" style="margin:0">The app would show “CAPA Recommended” when any of these is true. A Quality Engineer or Manager decides; nothing starts automatically.</p>'
+                          + '<div class="app-list-stack">' + "".join(f'<div class="app-list-row"><label class="app-check"><input type="checkbox" checked> {t}</label></div>' for t in triggers) + "</div>")))
+    dispo = (fixed_card("Dispositions", "DispositionType", "Use As Is and Deviation / Concession need justification; Rework needs instructions; Scrap needs a quantity.")
+             + fixed_card("MRB approver roles", "ApproverRole")
+             + fixed_card("MRB decisions", "ApprovalStatus", "Reject and Request Information need a comment."))
+    capa = (fixed_card("Root-cause categories", "RootCauseCategory") + fixed_card("Analysis methods", "AnalysisMethod")
+            + fixed_card("CAPA sources", "CAPASource", "Where a CAPA can be started from."))
     rules = [("BR-001", "Every submitted Quality Event gets a unique system-generated number."), ("BR-002", "A Quality Event can’t be submitted without a problem description."),
              ("BR-003", "Product-related events require the product or material where available."), ("BR-004", "Events on lot-controlled material require a lot number."),
              ("BR-005", "Critical events notify the Quality Manager."), ("BR-006", "Material on an active hold shows a visible HOLD indicator."),
@@ -725,30 +941,33 @@ def admin():
              ("BR-010", "A SCAR can’t close until the manufacturer’s quality representative accepts the supplier response."),
              ("BR-011", "Closed records are read-only except for authorized reopen."), ("BR-012", "Reopening requires a reason."),
              ("BR-013", "Every approval records user, time, decision and comments."), ("BR-014", "Overdue actions are visibly flagged."), ("BR-015", "Lot genealogy can’t be circular.")]
-    routing = card("Approval routing", '<p class="app-label" style="margin:0">Choose which roles must approve an MRB disposition, by risk, value, product, customer, plant, disposition and quantity. '
-                   'Example rules shown; the real thresholds are set with each customer (to confirm).</p>'
-                   + table(["Rule", "When", "Approver roles", "Active", ""],
-                           [("High and Critical risk", "Risk is High or Critical", "Quality, Engineering", '<label class="app-check"><input type="checkbox" checked></label>', f'<a class="app-icon-link" href="#" aria-label="Edit">{ic("pencil-simple")}</a>'),
-                            ("Scrap", "Disposition is Scrap", "Quality, Operations", '<label class="app-check"><input type="checkbox" checked></label>', f'<a class="app-icon-link" href="#" aria-label="Edit">{ic("pencil-simple")}</a>'),
-                            ("Customer exposure", "Customer impacted is Yes", "Quality, Supply Chain", '<label class="app-check"><input type="checkbox" checked></label>', f'<a class="app-icon-link" href="#" aria-label="Edit">{ic("pencil-simple")}</a>')]),
-                   card_btn("Add Rule", "plus"))
+    on = '<label class="app-check"><input type="checkbox" checked></label>'
+    pencil = f'<a class="app-icon-link" href="#" aria-label="Edit">{ic("pencil-simple")}</a>'
+    routing = future(card("Approval routing", '<p class="app-label" style="margin:0">Choose which roles must approve an MRB disposition, by risk, value, product, customer, plant, disposition and quantity. '
+                          'Example rules shown; the real thresholds are set with each customer (to confirm).</p>'
+                          + table(["Rule", "When", "Approver roles", "Active", ""],
+                                  [("High and Critical severity", "Severity is High or Critical", "Quality, Engineering", on, pencil),
+                                   ("Scrap", "Disposition is Scrap", "Quality, Operations", on, pencil),
+                                   ("Customer exposure", "Customer impacted is Yes", "Quality, Supply Chain", on, pencil)]),
+                          card_btn("Add Rule", "plus")))
     built_in = card("Business rules built into the app", '<p class="app-label" style="margin:0">' + ic("lock") + ' Read-only: these are enforced by the workflow and aren’t switched off here.</p>'
                     + table(["Rule", "What it enforces"], [(link(i), t) for i, t in rules]))
-    notes = card("Notification rules", '<p class="app-label" style="margin:0">Who is told, and when. Example values; each customer sets its own.</p>' + table(
+    notes = future(card("Notification rules", '<p class="app-label" style="margin:0">Who is told, and when. Example values; each customer sets its own.</p>' + table(
         ["Rule", "When", "Who is notified", "Channel", "Active"],
-        [("Critical event", "A Critical event is submitted (BR-005)", "Quality Manager", "Email, in-app", '<label class="app-check"><input type="checkbox" checked></label>'),
-         ("Approval requested", "An MRB or NCR disposition needs a decision", "The approvers", "Email, in-app", '<label class="app-check"><input type="checkbox" checked></label>'),
-         ("Action overdue", "An action passes its due date (BR-014)", "The action owner", "Email, in-app", '<label class="app-check"><input type="checkbox" checked></label>'),
-         ("SCAR response due", "A supplier response is close to its due date", "Supplier contact, SCAR owner", "Email", '<label class="app-check"><input type="checkbox" checked></label>'),
-         ("Effectiveness review ends", "A CAPA’s review period ends", "The CAPA owner", "Email, in-app", '<label class="app-check"><input type="checkbox" checked></label>')]), card_btn("Add Rule", "plus"))
-    escal = card("Escalation", '<p class="app-label" style="margin:0">If an action stays overdue, tell the next person up.</p>' + grid(3,
+        [("Critical event", "A Critical event is submitted (BR-005)", "Quality Manager", "Email, in-app", on),
+         ("Approval requested", "An MRB or NCR disposition needs a decision", "The approvers", "Email, in-app", on),
+         ("Action overdue", "An action passes its due date (BR-014)", "The action owner", "Email, in-app", on),
+         ("SCAR response due", "A supplier response is close to its due date", "Supplier contact, SCAR owner", "Email", on),
+         ("Effectiveness review ends", "A CAPA’s review period ends", "The CAPA owner", "Email, in-app", on)]), card_btn("Add Rule", "plus")))
+    escal = future(card("Escalation", '<p class="app-label" style="margin:0">If an action stays overdue, tell the next person up.</p>' + grid(3,
         field("Escalate after", "3 days", inp("3 days")), field("Escalate to", "Quality Manager", sel("Quality Manager", ["Quality Manager", "Plant Manager"])),
-        field("Repeat every", "2 days", inp("2 days"))))
-    tabs = [("events", "Event types and sources", ""), ("defects", "Defect codes", ""), ("risk", "Risk levels", ""), ("dispo", "Dispositions", ""),
+        field("Repeat every", "2 days", inp("2 days")))))
+    tabs = [("events", "Event types and sites", ""), ("defects", "Defect codes", ""), ("risk", "Severity and priority", ""), ("dispo", "Dispositions", ""),
             ("capa", "Root cause and CAPA", ""), ("workflow", "Workflow and approvals", ""), ("notify", "Notifications", "")]
     body = f"""<main class="app-page-wide">
 {page_header("Administration &amp; Configuration", "Reference data and rules for every Quality record · System Administrator")}
 <div class="app-stack">
+<p class="mock-note" style="align-self:flex-start">Vision screen. Cards marked Future aren’t in the data model.</p>
 {tabs_bar(tabs)}
 {panel("events", events, True)}{panel("defects", defects)}{panel("risk", risk)}{panel("dispo", dispo)}{panel("capa", capa)}
 {panel("workflow", routing + built_in)}{panel("notify", notes + escal)}
@@ -829,7 +1048,7 @@ def assistant_screen():
 <aside class="app-split-side app-stack">{assistant_panel()}</aside>
 </div>
 </main>"""
-    return shell("Quality Assistant panel", "Quality Events", body, "", ASSIST_SCRIPT)
+    return shell("Quality Assistant panel", "Quality Events", body, b.as_of(M.TODAY), ASSIST_SCRIPT)
 
 
 # ======================================================================
