@@ -241,7 +241,7 @@ def build():
         f"{len(ENTITIES)} entities and {len(LOOKUPS)} lookups (static entities). "
         '<span class="req">*</span> marks a mandatory attribute. Every entity also has an auto-number <code>Id</code> (Long Integer).</p>',
         "<div class=\"card\"><p><strong>Developers don\u2019t add, rename or remove attributes.</strong> "
-        "If something looks missing, ask Charlie; data model changes are made on our side.</p>" + RECORD_LINK + "</div>",
+        "If something looks missing, ask the project lead; data model changes are not made by developers.</p>" + RECORD_LINK + "</div>",
         "<p><strong>Quantities are Decimal, not Integer.</strong> Not everything is counted in pieces: 12.5&nbsp;kg of resin or 37.2&nbsp;m of wire are real quantities. "
         "Where a quantity must be a whole number (unit &ldquo;each&rdquo;), the screen enforces it, not the type.</p>",
         '<div class="toc"><a href="#relationships">Relationships</a><a href="#diagram">Diagram</a>'
