@@ -90,6 +90,10 @@ MRB_ROWS = [
     ("MRB-2026-00077", "PL55-0650 resin", "NCR-2026-00131", "Completed", "800", "Return to Vendor", "3 of 3", "08/02/2026", "Kevin Jones", False),
 ]
 
+# Date each MRB was opened (MRBReview.CreatedOn). Part number, lot and severity come from the related NCR's row.
+MRB_OPENED = {"MRB-2026-00084": "09/10/2026", "MRB-2026-00083": "08/18/2026", "MRB-2026-00082": "08/20/2026", "MRB-2026-00081": "08/27/2026",
+              "MRB-2026-00080": "09/04/2026", "MRB-2026-00079": "08/21/2026", "MRB-2026-00077": "07/29/2026"}
+
 CAPA_ROWS = [
     ("CAPA-2026-00035", "Spindle vibration out of limit", "QE-2026-00188", "Draft", "Medium", "Internal (Metrology)", "0 of 0", "David Kim", "01/22/2027", False),
     ("CAPA-2026-00034", "Fastener torque loss at customer", "QE-2026-00191 · complaint", "Investigation", "High", "Summit Fasteners", "0 of 0", "Maria Lopez", "01/15/2027", False),

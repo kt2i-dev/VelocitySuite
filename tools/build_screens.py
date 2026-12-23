@@ -417,19 +417,47 @@ def qe_list():
 
 
 def mrb_list():
-    rows = [[link(n, "mrb-workspace.html" if n == "MRB-2026-00081" else "#") + overdue(od), titled("Disposition for " + t, "From " + ncr),
-             status(st), num(q), disp, num(appr), num(due), who]
-            for n, t, ncr, st, q, disp, appr, due, who, od in MRB_ROWS]
-    return list_screen(
-        title="MRB list", active="MRB", heading="Material Review Board", new_label="New MRB",
+    ncrs = {r[0]: r for r in ROWS}
+    rows, drawers = [], []
+    for n, t, ncr, st, q, disp, appr, due, who, od in MRB_ROWS:
+        _, _, part, _, sev, lot, held = ncrs[ncr][:7]
+        opened = M.MRB_OPENED[n]
+        rows.append([link(n, "mrb-workspace.html" if n == "MRB-2026-00081" else "#") + overdue(od), link(ncr, "ncr-workspace.html" if ncr == "NCR-2026-00143" else "#"),
+                     num(part), num(lot) + (" " + HOLD if held else ""), status(st), num(q), disp, num(appr), num(opened), num(due), who])
+        drawers.append((n, grid(1, field("Severity", severity(sev)), field("Status", status(st)), field("Related NCR", num(ncr)),
+                                field("Part Number", num(part)), field("Lot", num(lot)), field("Quantity", num(q)), field("Date Opened", num(opened)))))
+    html = list_screen(
+        title="MRB list", active="MRB", heading="Material Review Boards (MRBs)", new_label="Create MRB",
         desc="Decisions on nonconforming material: what to do with it and who approved",
         kpis=[("Total MRBs", "7", "All statuses", False), ("Under Review", "2", "Being evaluated", False),
               ("Pending Decision", "2", "In Disposition Approval", False), ("Completed This Month", "2", "960 units dispositioned", False),
               ("Overdue", '<span class="app-text-danger">1</span>', "Past the due date", True)],
         statuses=MRB_STATUSES,
         extra_filters=[["Any disposition"] + M.DISPOSITIONS, ["Any approver", "Me"]],
-        headers=["MRB", "Material · NCR", "Status", "Quantity", "Disposition", "Approvals", "Decision due", "Requested by"],
+        headers=["MRB", "Related NCR", "Part Number", "Lot", "Status", "Quantity", "Disposition", "Approvals", "Date Opened", "Decision due", "Requested by"],
         rows=rows, count="Showing 1–7 of 7 MRBs", search="Search MRB number, NCR, material or lot")
+    return with_drawer(html, drawers)
+
+
+def with_drawer(html, drawers):
+    """The eye icon on each row opens a details drawer on the right. drawers: (record number, html), in row order."""
+    parts = html.split('title="Details" aria-label="Details"')
+    html = parts[0] + "".join(f'title="Details" aria-label="Details" data-open="{n}"' + rest for (n, _), rest in zip(drawers, parts[1:]))
+    panels = "".join(
+        f'<aside data-drawer="{n}" hidden aria-label="{n} details" class="app-card app-stack" style="position:fixed;top:0;right:0;bottom:0;width:320px;max-width:100%;z-index:20;overflow:auto">'
+        f'<div class="app-row"><h3 class="app-card-title">{n}</h3><button type="button" class="btn" data-close>{ic("x")}Close</button></div>{inner}</aside>'
+        for n, inner in drawers)
+    return html.replace("</body>", panels + DRAWER_SCRIPT + "\n</body>").replace(
+        "</head>", "<style>[hidden]{display:none!important}.app-table th,.app-table td{padding-left:4px;padding-right:4px;font-size:12px}</style></head>")
+
+
+DRAWER_SCRIPT = """<script>
+(function(){
+  function show(n){document.querySelectorAll('[data-drawer]').forEach(function(d){d.hidden = d.dataset.drawer!==n})}
+  document.querySelectorAll('[data-open]').forEach(function(a){a.addEventListener('click', function(e){e.preventDefault(); show(a.dataset.open)})});
+  document.querySelectorAll('[data-close]').forEach(function(b){b.addEventListener('click', function(){show('')})});
+})();
+</script>"""
 
 
 
@@ -663,6 +691,32 @@ def qe_workspace():
 
 
 # ======================================================================
+# Complete MRB popup (opened by Disposition Approved)
+# ======================================================================
+MRB_TOGGLE = ('<button type="button" class="btn" onclick="document.getElementById(\'complete-popup\').hidden=false">'
+              'Preview Complete MRB popup</button>')
+
+
+def complete_popup():
+    shut = "document.getElementById('complete-popup').hidden=true"
+
+    def entry(label, control, req=True):
+        star = ' <span class="req">*</span>' if req else ""
+        return f'<div class="app-field app-field-stack"><span class="app-label">{label}{star}</span>{control}</div>'
+
+    return ('<div id="complete-popup" hidden style="position:fixed;inset:0;z-index:20;background:rgba(0,0,0,.45);overflow:auto;padding:40px 16px">'
+            '<div role="dialog" aria-label="Complete MRB" class="app-card app-card-lg app-stack" style="max-width:520px;margin:0 auto">'
+            '<h3 class="app-card-title">Complete MRB</h3>'
+            '<p class="mock-note" style="margin:0">Opens from Disposition Approved, once every approval is in and the dispositions total the quantity on hold.</p>'
+            + entry("Special instructions", ta("Check every unit with the 10.00 ± 0.20 mm go / no-go gauge."), req=False)
+            + entry("Responsible person", sel("Maria Lopez", M.USERS))
+            + entry("Due date", inp("08/29/2026"))
+            + '<p class="app-label" style="margin:0">Save creates an Action on the MRB for the responsible person, saves the special instructions and completes the MRB.</p>'
+            f'<div class="app-actions"><button type="button" class="btn" onclick="{shut}">{ic("x")}Cancel</button>'
+            f'<button type="button" class="btn btn-primary" onclick="{shut}">{ic("floppy-disk")}Save</button></div></div></div>')
+
+
+# ======================================================================
 # MRB workspace (08/28/2026, under review)
 # ======================================================================
 def mrb_workspace():
@@ -738,7 +792,7 @@ def mrb_workspace():
               ("activity", "Activity", "5", activity(events)),
               ("attachments", "Attachments", "2", attachments([("Sort plan.pdf", "Document", "Maria Lopez"),
                                                                 ("Shaft measurements.xlsx", "Test Result", "Sarah Mitchell")]))],
-        side=side, date=M.AS_OF["mrb"])
+        side=side, date=M.AS_OF["mrb"], mockbar=MRB_TOGGLE, popup=complete_popup())
 
 
 # ======================================================================
