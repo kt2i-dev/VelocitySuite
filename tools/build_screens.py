@@ -111,11 +111,11 @@ SCRIPT = """<script>
 </script>"""
 
 
-def page(title, body, mockbar="", script=""):
+def page(title, body, mockbar="", script="", head=""):
     return f"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{title} · Mockup</title>
-<link rel="stylesheet" href="{ROOT}assets/app.css"></head>
+<link rel="stylesheet" href="{ROOT}assets/app.css">{head}</head>
 <body>
 <div class="mock-bar"><strong>Mockup</strong><span>{title}</span>{mockbar}<span class="mock-sp"></span><a href="index.html">Quality Event &amp; CAPA</a><a href="{ROOT}template.html">Screen template notes</a><a href="{ROOT}index.html">Mockups home</a></div>
 {body}
@@ -124,7 +124,7 @@ def page(title, body, mockbar="", script=""):
 """
 
 
-def shell(title, active, body, mockbar="", script=""):
+def shell(title, active, body, mockbar="", script="", head=""):
     items = []
     for icon, label, href in MENU:
         if icon == "-":
@@ -142,7 +142,7 @@ def shell(title, active, body, mockbar="", script=""):
 <div class="mock-user">{ic("bell")}<span class="mock-avatar">ML</span><span>Maria Lopez<small>Quality Engineer</small></span></div></header>
 {body}
 </div></div>"""
-    return page(title, inner, mockbar, script)
+    return page(title, inner, mockbar, script, head)
 
 
 # ---------- building blocks ----------
@@ -261,7 +261,7 @@ def evidence():
 
 
 def workspace(*, title, active, back, number, pills, subtitle, primary, actions, more, key_fields, lifecycle,
-              current, alert, tabs, side, kind, submit, rules):
+              current, alert, tabs, side, kind, submit, rules, edit_note=None):
     """The Details/Edit Screen Template. primary = (label, icon, disabled reason or None).
     submit = (label, icon): the first workflow step, shown in New mode. rules: Validation rules rows for New/Edit mode."""
     p_label, p_icon, p_reason = primary
@@ -305,7 +305,7 @@ def workspace(*, title, active, back, number, pills, subtitle, primary, actions,
 <div class="app-split">
 <div class="app-split-main">
 {tab_html}
-<p class="mock-note edit-only not-new" style="align-self:flex-start">Edit mode: the {tabs[0][1]} cards switch to inputs in place. Fields set by the system stay as text. No Delete here: Drafts are deleted from the list (System Administrator).</p>
+<p class="mock-note edit-only not-new" style="align-self:flex-start">{edit_note or f"Edit mode: the {tabs[0][1]} cards switch to inputs in place."} Fields set by the system stay as text. No Delete here: Drafts are deleted from the list (System Administrator).</p>
 <p class="mock-note new-only" style="align-self:flex-start">New mode: the same screen with Id 0. Every {tabs[0][1]} card is an input; files picked in Evidence upload on the first save. Save Draft or {submit[0]} opens the new {kind}.</p>
 {panels}
 </div>
@@ -332,12 +332,20 @@ ROWS = [
 ]
 
 
-def list_screen(*, title, active, heading, desc, new_label, kpis, statuses, extra_filters, headers, rows, count, search):
+def row_icons(open_href="#", draft=False):
+    out = (f'<a class="app-icon-link" href="#" title="Related records" aria-label="Related records">{ic("link")}</a>'
+           f'<a class="app-icon-link" href="{open_href}" title="Details" aria-label="Details">{ic("eye")}</a>')
+    if draft:
+        out += f'<a class="app-icon-link app-icon-link-danger" href="#" title="Delete (System Administrator, Draft only)" aria-label="Delete">{ic("trash")}</a>'
+    return f'<td style="white-space:nowrap">{out}</td>'
+
+
+def list_screen(*, title, active, heading, desc, new_label, kpis, statuses, extra_filters, headers, rows, count, search, draft_delete=False):
     """The list template: title and buttons, one row of KPI cards (four or five), one filter row, the table, paging.
     kpis: (label, value, note, warn). rows: lists of cell html (the first cell holds the record link)."""
     kpi_html = "".join(
         f'<a class="app-kpi" href="#"><span class="app-kpi-label">{l}</span><span class="app-kpi-value app-num">{v}</span>'
-        f'<span class="app-kpi-note">{(ic("clock") + " ") if w else ""}{n}</span></a>' for l, v, n, w in kpis)
+        + (f'<span class="app-kpi-note">{(ic("clock") + " ") if w else ""}{n}</span>' if n else "") + "</a>" for l, v, n, w in kpis)
     options = "".join(f"<option>{st}</option>" for st in statuses)
     filters = "".join('<select class="mock-input" style="width:auto">' + "".join(f"<option>{o}</option>" for o in opts) + "</select>"
                       for opts in extra_filters)
@@ -345,8 +353,11 @@ def list_screen(*, title, active, heading, desc, new_label, kpis, statuses, extr
     body_rows = []
     for r in rows:
         href = r[0].split(chr(34))[3] if "href" in r[0] else "#"
-        body_rows.append(f'<tr><td class="app-num">{r[0]}</td>' + "".join(f"<td>{c}</td>" for c in r[1:])
-                         + f'<td style="white-space:nowrap"><a class="app-icon-link" href="#" title="Related records" aria-label="Related records">{ic("link")}</a>'
+        cells = f'<tr><td class="app-num">{r[0]}</td>' + "".join(f"<td>{c}</td>" for c in r[1:])
+        if draft_delete:
+            body_rows.append(cells + row_icons(href, any(">Draft<" in c for c in r)) + "</tr>")
+            continue
+        body_rows.append(cells + f'<td style="white-space:nowrap"><a class="app-icon-link" href="#" title="Related records" aria-label="Related records">{ic("link")}</a>'
                          f'<a class="app-icon-link" href="{href}" title="Open" aria-label="Open">{ic("eye")}</a>'
                          f'<a class="app-icon-link app-icon-link-danger" href="#" title="Delete (System Administrator, Draft only)" aria-label="Delete">{ic("trash")}</a></td></tr>')
     body = f"""<main class="app-page-wide">
@@ -454,12 +465,13 @@ def mrb_list():
 
 
 CAPA_ROWS = [
-    ("CAPA-2026-00034", "Fastener torque loss at customer", "QE-2026-00191 · complaint", "Investigation", "High", "Summit Fasteners", "0 of 0", "Maria Lopez", "11/15/2026", False),
-    ("CAPA-2026-00033", "Seal hardness drift", "NCR-2026-00139", "Root Cause Identified", "High", "Delta Polymer Supply", "0 of 0", "David Kim", "11/01/2026", False),
-    ("CAPA-2026-00032", "Paint adhesion on covers", "QE-2026-00189", "Action Plan", "Medium", "Internal (Paint)", "0 of 3", "Kevin Jones", "10/20/2026", False),
-    ("CAPA-2026-00031", "Tool-wear drift on RM-1042", "NCR-2026-00143 · SCAR-2026-00024", "Implementation", "High", "ABC Precision Components", "2 of 4", "Maria Lopez", "10/30/2026", False),
+    ("CAPA-2026-00035", "Gauge calibration gaps", "QE-2026-00195", "Draft", "Medium", "Internal (Metrology)", "0 of 0", "David Kim", "01/22/2027", False),
+    ("CAPA-2026-00034", "Fastener torque loss at customer", "QE-2026-00191 · complaint", "Investigation", "High", "Summit Fasteners", "0 of 0", "Maria Lopez", "01/15/2027", False),
+    ("CAPA-2026-00033", "Seal hardness drift", "NCR-2026-00139", "Root Cause Identified", "High", "Delta Polymer Supply", "0 of 0", "David Kim", "01/08/2027", False),
+    ("CAPA-2026-00032", "Paint adhesion on covers", "QE-2026-00189", "Action Plan", "Medium", "Internal (Paint)", "0 of 3", "Kevin Jones", "12/18/2026", False),
+    ("CAPA-2026-00031", "Tool-wear drift on RM-1042", "NCR-2026-00143 · SCAR-2026-00024", "Implementation", "High", "ABC Precision Components", "2 of 4", "Maria Lopez", "12/30/2026", False),
     ("CAPA-2026-00030", "Heat-treat certificates missing", "NCR-2026-00137", "Implementation", "Critical", "Keystone Alloys", "1 of 3", "Maria Lopez", "09/12/2026", True),
-    ("CAPA-2026-00029", "Weld spatter on brackets", "NCR-2026-00138", "Effectiveness Review", "Low", "Internal (Line 3)", "3 of 3", "Kevin Jones", "10/05/2026", False),
+    ("CAPA-2026-00029", "Weld spatter on brackets", "NCR-2026-00138", "Effectiveness Review", "Low", "Internal (Line 3)", "3 of 3", "Kevin Jones", "12/21/2026", False),
     ("CAPA-2026-00027", "Wrong resin grade received", "NCR-2026-00131", "Closed", "Medium", "Delta Polymer Supply", "2 of 2", "Kevin Jones", "08/30/2026", False),
 ]
 
@@ -471,11 +483,11 @@ def capa_list():
     return list_screen(
         title="CAPA list", active="CAPA", heading="Corrective and Preventive Actions", new_label="New CAPA",
         desc="Root causes being found and fixed, and checks that the fixes worked",
-        kpis=[("Open CAPAs", "6", "2 started this month", False), ("In implementation", "2", "3 of 7 actions verified", False),
-              ("Effectiveness review", "1", "Check ends 10/05/2026", False), ("Past due", "1", "CAPA-2026-00030", True)],
+        kpis=[("Open CAPAs", "7", "", False), ("In implementation", "2", "", False),
+              ("Effectiveness review", "1", "", False), ("Past due", "1", "", False)], draft_delete=True,
         statuses=CAPA_STATUSES, extra_filters=[SEVERITIES, ["Any supplier", "ABC Precision Components", "Delta Polymer Supply", "Keystone Alloys", "Summit Fasteners", "Internal"], OWNERS],
         headers=["CAPA", "Title · started from", "Status", "Severity", "Supplier / area", "Actions verified", "Owner", "Due"],
-        rows=rows, count="Showing 1–7 of 7 CAPAs", search="Search CAPA number, title, supplier or linked record")
+        rows=rows, count="Showing 1–8 of 8 CAPAs", search="Search CAPA number, title, supplier or linked record")
 
 
 # ======================================================================
@@ -593,7 +605,7 @@ def ncr_workspace():
               ("investigation", "Investigation", "", investigation),
               ("disposition", "Disposition", "", disposition), ("activity", "Activity", "6", activity(events)),
               ("attachments", "Attachments", "3", attachments(files))],
-        side=side)
+        side=side, edit_note="Edit mode: the Overview, Containment, Investigation and Disposition cards switch to inputs in place, under one Save. All tabs stay available.")
 
 
 # ======================================================================
@@ -854,7 +866,7 @@ def capa_workspace():
               ("effectiveness", "Effectiveness", "", effect), ("activity", "Activity", "5", activity(events)),
               ("attachments", "Attachments", "2", attachments([("Tool-life counter photo.jpg", "Evidence", "Mark Stevens"),
                                                                 ("Control plan rev F.pdf", "Evidence", "Mark Stevens")]))],
-        side=side)
+        side=side, edit_note="Edit mode: the Overview, Root Cause and Effectiveness cards switch to inputs in place, under one Save. All tabs stay available; Actions, Activity and Attachments don’t change. Status doesn’t change on Save: the workflow buttons move it and check the gates.")
 
 
 # ======================================================================
